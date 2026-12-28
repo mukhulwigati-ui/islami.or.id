@@ -149,20 +149,6 @@ export const metadata: Metadata = {
   // ROBOTS
   // ==========================================================================
 
-  robots: {
-    index: true,
-    follow: true,
-
-    googleBot: {
-      index: true,
-      follow: true,
-
-      "max-video-preview": -1,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-    },
-  },
-
   // ==========================================================================
   // OPEN GRAPH
   // ==========================================================================
@@ -177,8 +163,6 @@ export const metadata: Metadata = {
     type: "website",
 
     locale: "id_ID",
-
-    url: SITE_URL,
 
     siteName: SITE_NAME,
 

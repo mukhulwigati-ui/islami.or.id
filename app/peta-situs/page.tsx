@@ -53,6 +53,7 @@ const sanityClient = createClient({
   dataset,
   apiVersion: "2026-06-20",
   useCdn: false,
+  perspective: "published",
 });
 
 // ============================================================================
@@ -151,12 +152,18 @@ const halamanInti = [
 
   {
     title: "Kalkulator Zakat",
-    url: "/zakat",
+    url: "/kalkulator",
     description:
       "Fitur kalkulator untuk membantu perhitungan zakat.",
     icon: Calculator,
   },
 
+  {
+    title: "Program Kebaikan",
+    url: "/program",
+    description: "Daftar program dan informasi kebaikan.",
+    icon: HandHeart,
+  },
   {
     title: "Tentang Kami",
     url: "/tentang-kami",
@@ -231,8 +238,8 @@ export default async function PetaSitusPage() {
       {
         "programs":
           *[
-            _type == "program" &&
-            defined(slug.current)
+            _type in ["program", "campaign"] &&
+            active != false && defined(slug.current)
           ]
           | order(_createdAt desc)
           {

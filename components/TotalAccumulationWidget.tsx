@@ -10,12 +10,13 @@ export default function TotalAccumulationWidget() {
     totalPrograms: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     fetch('/api/programs?v=' + Date.now(), {
       cache: 'no-store',
     })
-      .then((res) => res.json())
+      .then((res) => { if (!res.ok) throw new Error('Statistik belum tersedia'); return res.json(); })
       .then((json) => {
         if (json.success && Array.isArray(json.data)) {
           const calculated = json.data.reduce(
@@ -38,11 +39,14 @@ export default function TotalAccumulationWidget() {
             totalDonors: calculated.totalDonors,
             totalPrograms: json.data.length,
           });
+        } else {
+          setFailed(true);
         }
         setLoading(false);
       })
       .catch((err) => {
         console.error('Fetch accumulation statistics error:', err);
+        setFailed(true);
         setLoading(false);
       });
   }, []);
@@ -56,6 +60,8 @@ export default function TotalAccumulationWidget() {
       </div>
     );
   }
+
+  if (failed) return <p role="status" className="py-3 text-center text-xs text-slate-500">Statistik program sementara belum tersedia.</p>;
 
   return (
     <div className="w-full">
@@ -76,19 +82,19 @@ export default function TotalAccumulationWidget() {
             </span>
           )}
           <span className="text-[10px] text-gray-400 font-medium leading-none">
-            Disalurkan
+            Terkumpul
           </span>
         </div>
 
-        {/* KOTAK 2: JUMLAH DONATUR */}
+        {/* KOTAK 2: JUMLAH DONASI */}
         <div className="p-3 sm:p-4 flex flex-col items-center justify-center text-center space-y-1.5 transition-colors hover:bg-gray-50/60">
           <span className="text-[10px] sm:text-xs font-extrabold text-gray-500 uppercase tracking-tight flex items-center gap-1">
-            <span>🤝</span> DONATUR
+            <span>🤝</span> DONASI
           </span>
           {stats.totalDonors > 0 ? (
             <span className="text-xs sm:text-sm font-extrabold text-gray-800 tracking-tight leading-snug">
               {stats.totalDonors.toLocaleString('id-ID')}{' '}
-              <span className="text-[10px] font-bold text-gray-400 uppercase">Jiwa</span>
+              <span className="text-[10px] font-bold text-gray-400 uppercase">Catatan</span>
             </span>
           ) : (
             <span className="text-xs sm:text-sm font-extrabold text-emerald-600 uppercase tracking-tight block">
@@ -96,7 +102,7 @@ export default function TotalAccumulationWidget() {
             </span>
           )}
           <span className="text-[10px] text-gray-400 font-medium leading-none">
-            {stats.totalDonors > 0 ? 'Terverifikasi' : 'Kebaikan'}
+            Tercatat
           </span>
         </div>
 

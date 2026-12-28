@@ -2,6 +2,9 @@
 
 import type { Metadata } from "next";
 import { createClient } from "@sanity/client";
+import { cache } from "react";
+import { notFound } from "next/navigation";
+import { validSlug } from "@/lib/seo";
 
 import CampaignDetailClient from "@/components/CampaignDetailClient";
 
@@ -21,6 +24,7 @@ interface Props {
 
 interface CampaignMetadataData {
   title?: string;
+  slug?: string;
 
   description?: unknown;
 
@@ -70,7 +74,7 @@ const DEFAULT_DESCRIPTION =
  * https://www.islami.or.id/og-image.jpg
  */
 const DEFAULT_OG_IMAGE =
-  `${SITE_URL}/og-image.jpg`;
+  `${SITE_URL}/opengraph-image.jpg`;
 
 // ============================================================================
 // SANITY CLIENT
@@ -288,9 +292,9 @@ function buildSocialImageUrl(
 // GET CAMPAIGN METADATA
 // ============================================================================
 
-async function getCampaignMetadata(
+const getCampaignMetadata = cache(async (
   slug: string
-): Promise<CampaignMetadataData | null> {
+): Promise<CampaignMetadataData | null> => {
   try {
     const query = `
       *[
@@ -300,10 +304,12 @@ async function getCampaignMetadata(
         ) &&
         (
           slug.current == $slug ||
+          slug == $slug ||
           _id == $slug
         )
       ][0] {
         title,
+        "slug": coalesce(slug.current, slug),
 
         description,
 
@@ -337,9 +343,9 @@ async function getCampaignMetadata(
       error
     );
 
-    return null;
+    throw new Error("Informasi program sementara tidak tersedia.");
   }
-}
+});
 
 // ============================================================================
 // GENERATE METADATA
@@ -360,30 +366,12 @@ export async function generateMetadata({
     slug,
   } = await params;
 
-  const decodedSlug =
-    decodeURIComponent(
-      slug
-    ).trim();
-
-  /**
-   * Encode kembali untuk menghasilkan URL canonical yang aman.
-   */
-  const encodedSlug =
-    encodeURIComponent(
-      decodedSlug
-    );
-
-  const campaignUrl =
-    `${SITE_URL}/campaign/${encodedSlug}`;
-
-  // ==========================================================================
-  // GET DATA
-  // ==========================================================================
-
-  const campaign =
-    await getCampaignMetadata(
-      decodedSlug
-    );
+  const decodedSlug = validSlug(slug);
+  if (!decodedSlug) notFound();
+  const campaign = await getCampaignMetadata(decodedSlug);
+  if (!campaign?.title) notFound();
+  const canonicalSlug = validSlug(campaign.slug) || decodedSlug;
+  const campaignUrl = `${SITE_URL}/campaign/${encodeURIComponent(canonicalSlug)}`;
 
   // ==========================================================================
   // DEFAULT META
@@ -601,10 +589,17 @@ export default async function CampaignPage({
   // RENDER
   // ==========================================================================
 
+  const decodedSlug = validSlug(slug);
+  if (!decodedSlug) notFound();
+  const campaign = await getCampaignMetadata(decodedSlug);
+  if (!campaign?.title) notFound();
+
   return (
     <CampaignDetailClient
-      slug={slug}
+      slug={validSlug(campaign.slug) || decodedSlug}
       referral={ref ?? null}
+      initialTitle={campaign.title}
+      initialDescription={createMetaDescription(campaign.excerpt || campaign.description, "Informasi program kebaikan islami.or.id.")}
     />
   );
 }

@@ -35,7 +35,7 @@ export async function POST(request: Request) {
         `Assalamu'alaikum *${name || 'Relawan'}*,\n\n` +
         `Alhamdulillah, pengajuan Anda sebagai fundraiser telah resmi *DISETUJUI & DIAKTIFKAN* oleh admin.\n\n` +
         `Yuk, ambil tautan afiliasi unik Anda dan pantau perolehan donasi secara transparan melalui halaman resmi berikut:\n` +
-        `👉 https://www.islami.or.id/fundraiser/stats\n\n` +
+        `👉 https://www.islami.or.id/referral\n\n` +
         `Cukup masukkan nomor WhatsApp Anda (*${formattedPhone}*) pada halaman tersebut untuk memunculkan link dan melihat riwayat donatur.\n\n` +
         `Jazakumullah Khairan Katsiran atas kontribusi terbaik Anda! 🙏`;
 

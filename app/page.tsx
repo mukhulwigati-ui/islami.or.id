@@ -1,6 +1,7 @@
 // app/page.tsx
 
 import React, { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { createClient } from "@sanity/client";
 
@@ -255,8 +256,6 @@ interface HomeProgram {
   target: string;
 
   daysLeft: number;
-
-  donors: ProgramDonor[];
 
   donorsCount: number;
 }
@@ -889,9 +888,6 @@ function formatPrograms(
             program.daysLeft
           ),
 
-        donors:
-          combinedDonors,
-
         donorsCount:
           combinedDonors.length,
       };
@@ -1202,6 +1198,16 @@ export default async function HomePage() {
 
       <main className="flex min-h-screen w-full flex-col items-center justify-start overflow-x-hidden bg-gray-50 pb-24">
         <div className="mx-auto w-full max-w-md space-y-4 px-3 py-4">
+          <header className="space-y-2 px-1">
+            <h1 className="text-xl font-extrabold text-slate-900">Portal Islam &amp; Inspirasi Muslim Indonesia</h1>
+            <p className="text-xs leading-relaxed text-slate-600">Baca artikel Islam, panduan zakat, dan informasi program kebaikan di islami.or.id.</p>
+            <nav aria-label="Jelajahi islami.or.id" className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-sky-800">
+              <Link href="/news">Artikel Islam</Link>
+              <Link href="/program">Program Kebaikan</Link>
+              <Link href="/kalkulator">Kalkulator Zakat</Link>
+              <Link href="/peta-situs">Peta Situs</Link>
+            </nav>
+          </header>
 
           {/* ================================================================ */}
           {/* HERO */}

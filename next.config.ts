@@ -2,6 +2,7 @@
 
 import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
+import { PRIVATE_PATHS } from "./lib/seo";
 
 // ============================================================================
 // CONTENT SECURITY POLICY
@@ -149,6 +150,13 @@ const nextConfig: NextConfig = {
 
   async redirects() {
     return [
+      { source: "/zakat", destination: "/kalkulator", permanent: true },
+      { source: "/og-image.jpg", destination: "/opengraph-image.jpg", permanent: true },
+      { source: "/images/placeholder.jpg", destination: "/images/banner.png", permanent: true },
+      { source: "/campaign/mendesak", destination: "/program?section=mendesak", permanent: true },
+      { source: "/campaign/unggulan", destination: "/program?section=unggulan", permanent: true },
+      { source: "/campaign/pilihan", destination: "/program?section=pilihan", permanent: true },
+      { source: "/campaign/zakat-maal-dan-penghasilan", destination: "/kalkulator", permanent: true },
       // ----------------------------------------------------------------------
       // BLOG LAMA → NEWS
       // ----------------------------------------------------------------------
@@ -215,6 +223,11 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      ...PRIVATE_PATHS.map(path => ({
+        source: `${path}/:path*`,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
+      { source: "/search", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
     ];
   },
 };

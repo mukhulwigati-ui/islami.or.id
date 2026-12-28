@@ -76,6 +76,8 @@ interface Profile {
 interface CampaignDetailClientProps {
   slug: string;
   referral: string | null;
+  initialTitle?: string;
+  initialDescription?: string;
 }
 
 type PaymentStatus =
@@ -1417,6 +1419,8 @@ function QrisPaymentModal({
 export default function CampaignDetailClient({
   slug,
   referral,
+  initialTitle,
+  initialDescription,
 }: CampaignDetailClientProps) {
   const router =
     useRouter();
@@ -2621,8 +2625,9 @@ export default function CampaignDetailClient({
           className="py-20 text-center text-sm font-medium text-slate-500 sm:text-base"
           role="status"
         >
-          Memuat detail
-          program...
+          {initialTitle && <h1 className="mb-3 px-4 text-lg font-bold text-slate-900">{initialTitle}</h1>}
+          {initialDescription && <p className="mx-auto mb-4 max-w-md px-4 text-sm leading-relaxed">{initialDescription}</p>}
+          <p>Memuat detail program...</p>
         </div>
       </div>
     );

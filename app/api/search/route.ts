@@ -24,7 +24,7 @@ export async function GET(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const q = searchParams.get('q') || '';
+    const q = (searchParams.get('q') || '').trim().slice(0, 120);
 
     if (!q.trim()) {
       return NextResponse.json({ success: true, data: [] });
@@ -35,13 +35,13 @@ export async function GET(request: Request) {
     // ===================================================================
     // Karena 'program' menggunakan type string biasa, sedangkan 'news' kemungkinan mereferensikan dokumen kategori,
     // kita gunakan fungsi select() atau pengondisian agar tipe datanya tidak bentrok/null.
-    const query = `*[(_type == "news" || _type == "program") && title match $keyword] {
+    const query = `*[(_type == "news" || (_type in ["program","campaign"] && active != false)) && defined(slug.current) && title match $keyword][0...50] {
       "id": _id,
-      "type": _type,
+      "type": select(_type == "news" => "news", "campaign"),
       "slug": slug.current,
       title,
       "category": select(
-        _type == "program" => category,
+        _type in ["program","campaign"] => category,
         _type == "news" => category->title,
         null
       ),

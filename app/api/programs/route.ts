@@ -58,8 +58,6 @@ interface SuccessTransaction {
 
   donorName?: string;
 
-  donorPhone?: string;
-
   paidAt?: string;
 
   createdAt?: string;
@@ -254,8 +252,6 @@ export async function GET() {
             paymentAmount,
 
             donorName,
-
-            donorPhone,
 
             paidAt,
 
@@ -568,27 +564,8 @@ export async function GET() {
           // 9. JUMLAH DONATUR
           // ===================================================================
 
-          let totalDonorsCount =
-            combinedDonors.length;
-
-          // Legacy fallback.
-          //
-          // Jangan dipakai jika sudah mempunyai transaction/donor asli.
-
-          if (
-            totalDonorsCount ===
-              0 &&
-            rawAmount > 0
-          ) {
-            totalDonorsCount =
-              Math.max(
-                1,
-                Math.floor(
-                  rawAmount /
-                    50_000
-                )
-              );
-          }
+          // Count real stored records; never estimate people from currency.
+          const totalDonorsCount = combinedDonors.length;
 
           // ===================================================================
           // 10. TARGET
@@ -687,8 +664,8 @@ export async function GET() {
             // DONATUR
             // ---------------------------------------------------------------
 
-            donors:
-              combinedDonors,
+            // Deduplication identifiers are server-only and not needed by the public UI.
+            donors: combinedDonors.map(({ name, amount, date }) => ({ name, amount, date })),
 
             donorsCount:
               totalDonorsCount,

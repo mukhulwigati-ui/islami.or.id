@@ -1,5 +1,8 @@
 // app/program/page.tsx
 import React from 'react';
+import Link from 'next/link';
+import type { Metadata } from 'next';
+import { publicMetadata, validSlug } from '@/lib/seo';
 import { createClient } from '@sanity/client';
 import Campaign from '@/components/Campaign';
 
@@ -12,6 +15,7 @@ const serverClient = createClient({
   dataset: process.env.NEXT_PUBLIC_SANITY_DATASET || 'production',
   useCdn: false,
   apiVersion: '2024-01-01',
+  perspective: 'published',
   token: process.env.SANITY_API_TOKEN,
 });
 
@@ -25,26 +29,26 @@ async function getProgramsData() {
         "slug": slug.current,
         "image": coalesce(mainImage.asset->url, image.asset->url, banner.asset->url),
         "category": category,
+        sectionType,
         "collectedRaw": coalesce(collectedAmount, collected, 0),
         "targetRaw": coalesce(targetAmount, 50000000),
         "daysLeft": daysLeft,
-        "donors": donors,
         "donorsCount": coalesce(donorsCount, count(donors), 0)
       }`
     );
 
     if (Array.isArray(data)) {
-      return data.map((item: any) => ({
-        id: item.id || Math.random().toString(),
+      return data.filter((item: any) => validSlug(item.slug)).map((item: any) => ({
+        id: item.id,
         title: item.title,
         slug: item.slug || '',
-        image: item.image || '/images/placeholder.jpg',
+        image: item.image || '/images/banner.png',
         category: item.category || 'Kebaikan',
+        sectionType: item.sectionType || 'pilihan',
         collectedRaw: item.collectedRaw,
         targetRaw: item.targetRaw,
         daysLeft: item.daysLeft || null,
-        donors: item.donors || [],
-        donorsCount: item.donorsCount || (item.donors ? item.donors.length : 0),
+        donorsCount: item.donorsCount ?? 0,
       }));
     }
     return [];
@@ -54,8 +58,35 @@ async function getProgramsData() {
   }
 }
 
-export default async function ProgramPage() {
-  const initialPrograms = await getProgramsData();
+type Props = { searchParams: Promise<{ section?: string; cat?: string }> };
+const sections = { mendesak: 'Mendesak', unggulan: 'Unggulan', pilihan: 'Pilihan' } as const;
+const categories = { bencana: 'Bencana', 'sedekah-jumat': 'Sedekah Jumat', kifarat: 'Kifarat', 'bunga-bank': 'Donasi dari Bunga Bank' } as const;
+const slugify = (text: unknown) => String(text ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+function filters(params: Awaited<Props['searchParams']>) {
+  const section = typeof params.section === 'string' && Object.hasOwn(sections, params.section) ? params.section as keyof typeof sections : undefined;
+  const cat = typeof params.cat === 'string' && Object.hasOwn(categories, params.cat) ? params.cat as keyof typeof categories : undefined;
+  return { section, cat };
+}
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { section, cat } = filters(await searchParams);
+  const meta = publicMetadata('Program Kebaikan', 'Temukan informasi program sedekah, infak, zakat, wakaf, dan program sosial di islami.or.id.', '/program');
+  if (section || cat) meta.robots = { index: false, follow: true, googleBot: { index: false, follow: true } };
+  return meta;
+}
+
+export default async function ProgramPage({ searchParams }: Props) {
+  const { section, cat } = filters(await searchParams);
+  const programs = await getProgramsData();
+  const initialPrograms = programs.filter((item: any) => {
+    if (section && item.sectionType !== section) return false;
+    if (cat) {
+      const term = cat === 'bunga-bank' ? 'bunga-bank' : cat;
+      return [item.slug, item.title, item.category].some(value => slugify(value).includes(term));
+    }
+    return true;
+  });
 
   return (
     <div className="min-h-screen bg-stone-50 pt-6 pb-24">
@@ -65,16 +96,21 @@ export default async function ProgramPage() {
         {/* Header Judul Halaman Mobile */}
         <div className="text-center space-y-1 bg-white p-5 border border-stone-200/80 shadow-xs">
           <h1 className="text-xl sm:text-2xl font-extrabold text-stone-900 tracking-tight">
-            Semua Program Kebaikan
+            {section ? `Program ${sections[section]}` : cat ? `Program ${categories[cat]}` : 'Semua Program Kebaikan'}
           </h1>
           <p className="text-xs text-stone-500 font-normal">
-            Pilih dan tunaikan infak terbaik Anda secara instan & amanah
+            Jelajahi program kebaikan dan baca informasi lengkapnya.
           </p>
         </div>
 
         {/* List Card Program */}
         <div className="pt-2">
-          <Campaign initialData={initialPrograms} />
+          {initialPrograms.length > 0 ? <Campaign initialData={initialPrograms} /> : (
+            <div className="bg-white p-5 text-center text-sm text-slate-600">
+              Belum ada program yang dapat ditampilkan.
+              <Link href="/program" className="mt-3 block font-semibold text-sky-800">Lihat semua program</Link>
+            </div>
+          )}
         </div>
 
       </div>

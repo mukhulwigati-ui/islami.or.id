@@ -2,6 +2,7 @@
 
 import React, { Suspense } from "react";
 import Link from "next/link";
+import { Calculator, CircleHelp, HeartHandshake, Newspaper } from "lucide-react";
 import type { Metadata } from "next";
 import { createClient } from "@sanity/client";
 
@@ -1196,18 +1197,8 @@ export default async function HomePage() {
       {/* MAIN */}
       {/* ==================================================================== */}
 
-      <main className="flex min-h-screen w-full flex-col items-center justify-start overflow-x-hidden bg-gray-50 pb-24">
-        <div className="mx-auto w-full max-w-md space-y-4 px-3 py-4">
-          <header className="space-y-2 px-1">
-            <h1 className="text-xl font-extrabold text-slate-900">Portal Islam &amp; Inspirasi Muslim Indonesia</h1>
-            <p className="text-xs leading-relaxed text-slate-600">Baca artikel Islam, panduan zakat, dan informasi program kebaikan di islami.or.id.</p>
-            <nav aria-label="Jelajahi islami.or.id" className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-sky-800">
-              <Link href="/news">Artikel Islam</Link>
-              <Link href="/program">Program Kebaikan</Link>
-              <Link href="/kalkulator">Kalkulator Zakat</Link>
-              <Link href="/peta-situs">Peta Situs</Link>
-            </nav>
-          </header>
+      <main className="islami-home flex min-h-screen w-full flex-col items-center justify-start bg-stone-50 pb-6">
+        <div className="mx-auto w-full max-w-md space-y-5 px-4 py-4">
 
           {/* ================================================================ */}
           {/* HERO */}
@@ -1218,6 +1209,25 @@ export default async function HomePage() {
               heroBanners
             }
           />
+
+          <section aria-labelledby="home-intro" className="space-y-3 rounded-xl border border-stone-200 bg-white p-4">
+            <h1 id="home-intro" className="text-lg font-bold leading-snug text-stone-900">Portal Islam &amp; Inspirasi Muslim Indonesia</h1>
+            <p className="text-xs leading-relaxed text-stone-600">Baca artikel Islam, panduan zakat, dan informasi program kebaikan di islami.or.id.</p>
+            <nav aria-label="Jelajahi islami.or.id" className="grid grid-cols-4 gap-2 text-center">
+              {[
+                { label: "Program", href: "/program", icon: HeartHandshake },
+                { label: "Hitung Zakat", href: "/kalkulator", icon: Calculator },
+                { label: "Berita & Artikel", href: "https://berita.islami.or.id/", icon: Newspaper },
+                { label: "Bantuan", href: "/bantuan", icon: CircleHelp },
+              ].map(({ label, href, icon: Icon }) => (
+                <Link key={href} href={href} className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg p-1 text-[11px] font-semibold leading-tight text-stone-700 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-amber-600">
+                  <span className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-800"><Icon size={23} aria-hidden="true" /></span>
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <Link href="/peta-situs" className="sr-only focus:not-sr-only">Peta situs</Link>
+          </section>
 
           {/* ================================================================ */}
           {/* TOTAL AKUMULASI */}

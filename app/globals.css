@@ -21,3 +21,93 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
 }
+/* A single, phone-first app frame. Keep the viewport-wide surface for Studio. */
+.islami-app-shell {
+  --container-md: 480px;
+  --islami-shell-width: 480px;
+  --islami-nav-height: 65px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  max-width: var(--islami-shell-width);
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin-inline: auto;
+  background: #fff;
+  box-shadow: 0 0 18px rgba(43, 24, 13, 0.07);
+}
+
+.islami-app-shell--with-nav {
+  padding-bottom: calc(var(--islami-nav-height) + env(safe-area-inset-bottom, 0px));
+}
+
+.islami-app-header [aria-label="Notifikasi"] {
+  color: #6b5138;
+}
+
+/* Fixed to the viewport, aligned exactly to the app shell at every width. */
+.islami-bottom-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  max-width: var(--islami-shell-width);
+  margin-inline: auto;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  background: #fff;
+  border-top: 1px solid #e7e3df;
+  box-shadow: 0 -4px 18px rgba(43, 24, 13, 0.06);
+}
+
+.islami-nav-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: calc(var(--islami-nav-height) - 1px);
+  min-width: 0;
+  padding-inline: 3px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-decoration: none;
+  text-align: center;
+}
+
+.islami-nav-item[aria-current="page"] {
+  color: #946217;
+  font-weight: 700;
+  background: #fdf9f1;
+}
+
+.islami-nav-item[aria-current="page"]::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: #c59b27;
+  content: "";
+}
+
+.islami-nav-item:hover,
+.islami-nav-item:focus-visible {
+  color: #754e14;
+}
+
+.islami-nav-item:focus-visible {
+  outline: 2px solid #946217;
+  outline-offset: -3px;
+}
+
+@media (max-width: 359px) {
+  .islami-nav-item { font-size: 10px; }
+}

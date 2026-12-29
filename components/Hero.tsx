@@ -93,7 +93,7 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
   };
 
   return (
-    <div className="w-full max-w-md mx-auto bg-white border border-gray-200/90 shadow-sm rounded-none overflow-hidden p-4 space-y-4">
+    <div className="w-full mx-auto space-y-4">
       <style jsx>{`
         @keyframes glowing-effect {
           0% { box-shadow: 0 0 0 0 rgba(13, 92, 145, 0.6); }
@@ -106,17 +106,18 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
       `}</style>
 
       <div>
-        <div className="relative w-full aspect-[16/9] bg-slate-100 overflow-hidden rounded-none border border-gray-100 shadow-inner">
+        <div className="relative w-full aspect-[16/9] overflow-hidden rounded-xl bg-stone-100">
           {banners.map((banner, index) => {
             const isActive = index === currentIndex;
             return (
               <div
                 key={banner._id || index}
+                aria-hidden={!isActive}
                 className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
                   isActive ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
                 }`}
               >
-                <Link href={banner.linkUrl || '#'} className="block w-full h-full relative">
+                <Link href={banner.linkUrl || '#'} className="block w-full h-full relative" tabIndex={isActive ? undefined : -1}>
                   <Image
                     src={banner.imageUrl}
                     alt={banner.title || 'Hero Banner'}
@@ -131,7 +132,7 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
         </div>
 
         {banners.length > 1 && (
-          <div className="flex justify-center items-center gap-1.5 mt-3">
+          <div className="flex justify-center items-center gap-1 mt-2">
             {banners.map((_, idx) => {
               const isActive = idx === currentIndex;
               return (
@@ -139,9 +140,10 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
                   key={idx}
                   onClick={() => setCurrentIndex(idx)}
                   className={`transition-all duration-300 ${
-                    isActive ? 'w-8 h-2 bg-[#0d5c91] rounded-none' : 'w-2 h-2 bg-gray-300 hover:bg-sky-400 rounded-none'
+                    isActive ? 'w-6 h-2 bg-amber-700 rounded-full' : 'w-2 h-2 bg-stone-300 hover:bg-amber-500 rounded-full'
                   }`}
                   aria-label={`Slide ${idx + 1}`}
+                  aria-pressed={isActive}
                 />
               );
             })}
@@ -149,7 +151,7 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
         )}
       </div>
 
-      <div className="pt-2 pb-1">
+      <div className="rounded-xl border border-stone-200 bg-white p-3">
         <h3 className="text-sm sm:text-base font-extrabold text-gray-900 mb-4 tracking-tight">
           Raih Keberkahan Dihari Ini!
         </h3>

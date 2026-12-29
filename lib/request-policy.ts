@@ -14,8 +14,9 @@ const publicApis = new Set(["/api/programs", "/api/news", "/api/search"]);
 const maintenancePages = new Set(["/donasi-saya", "/kuitansi", "/pengaturan",
   "/favorit", "/notifikasi", "/referral", "/donation/success", "/donation/error"]);
 const protectedRoots = ["/api", "/admin", "/dashboard", "/studio", "/profile", "/register", "/checkout", "/payment", "/payments", "/thank-you", "/fundraiser", "/donation", "/donasi", "/pay-qris", "/akun", "/login", "/auth", ...maintenancePages];
-export type RequestPolicy = "public" | "identity-entry" | "identity-account" | "maintenance-page" | "not-found" | "deny";
+export type RequestPolicy = "public" | "identity-entry" | "identity-account" | "profile-display-update" | "maintenance-page" | "not-found" | "deny";
 export function classifyRequest(pathname: string, method: string): RequestPolicy {
+  if (pathname === "/api/account/display-name" && method === "POST") return "profile-display-update";
   if (method !== "GET" && method !== "HEAD") return "deny";
   if (pathname === "/login" || pathname === "/auth/callback") return "identity-entry";
   if (pathname === "/akun") return "identity-account";

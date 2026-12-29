@@ -290,3 +290,37 @@ test("related feed outage gracefully leaves full published detail available",asy
   assert.match(body,/class="article-grid single"/);
   assert.doesNotMatch(body,/<aside class="article-sidebar"/);
 });
+
+test("footer uses official ISLAMI logo, structured real navigation, and only verified official destinations",async()=>{
+  const r=await handleRequest(req("/"),stub([example]));
+  const html=await r.text();
+  const footer=html.split('<footer class="site-footer">')[1].split("</footer>")[0];
+  assert.ok(footer,"footer rendered");
+  assert.match(footer,/<a class="footer-logo" href="\/" aria-label="ISLAMI Berita – Beranda">/);
+  assert.match(footer,/src="https:\/\/www.islami.or.id\/images\/logo-islami.png"/);
+  assert.match(footer,/srcset="https:\/\/www.islami.or.id\/_next\/image\?url=%2Fimages%2Flogo-islami.png&amp;w=640&amp;q=75"/);
+  assert.match(footer,/aria-label="Informasi dan kebijakan ISLAMI"/);
+  assert.match(footer,/aria-label="Jelajahi portal berita"/);
+  assert.match(footer,/aria-label="Layanan situs utama ISLAMI"/);
+  assert.match(footer,/Hubungi Kami/);
+  assert.match(footer,/Hak cipta © \d{4} <strong>islami.or.id<\/strong>/);
+  const expected=new Set(["/","/berita","/artikel","/laporan",...["/kontak","/tentang-kami","/kebijakan-privasi","/syarat-ketentuan","/bantuan","/faq","/peta-situs","/","/program","/kalkulator"].map(path=>MAIN_ORIGIN+path)]);
+  const actual=new Set([...footer.matchAll(/href="([^"]+)"/g)].map(match=>match[1]));
+  assert.deepEqual(actual,expected);
+  assert.doesNotMatch(footer,/liputan6|IFCN|Trustworthy|facebook\.com|instagram\.com|mailto:|wa\.me|href="#"/i);
+  assert.match(html,/\.site-footer\{[^}]*background:#f1f1f2/);
+  assert.match(html,/\.footer-legal\{[^}]*flex-wrap:wrap/);
+  assert.match(html,/\.footer-directory\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+  assert.match(html,/@media\(min-width:650px\).*\.footer-directory\{grid-template-columns:minmax\(0,1\.35fr\) minmax\(0,1fr\) minmax\(0,1\.1fr\)/);
+  assert.match(r.headers.get("content-security-policy"),/script-src 'none'/);
+});
+test("same footer is present on article detail, sections, search and real not-found pages",async()=>{
+  for(const [path,data,status] of [["/news/artikel-uji",example,200],["/berita",[],200],["/artikel",[],200],["/laporan",[],200],["/cari?q=trial",[],200],["/news/tidak-ada",null,404]]) {
+    const r=await handleRequest(req(path),stub(data));
+    assert.equal(r.status,status,path);
+    const body=await r.text();
+    assert.match(body,/<footer class="site-footer">/);
+    assert.match(body,/aria-label="Jelajahi portal berita"/);
+    assert.match(body,/href="https:\/\/www.islami.or.id\/kontak"/);
+  }
+});

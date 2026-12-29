@@ -297,6 +297,20 @@ test("related and recent article sidebar only queries same published news select
   assert.ok(sidebar);
   assert.match(sidebar,/Publikasi terkait/);
   assert.match(sidebar,/Publikasi terbaru/);
+  assert.match(sidebar,/<section class="sidebar-section related" aria-labelledby="sidebar-related">/);
+  assert.match(sidebar,/<section class="sidebar-section latest" aria-labelledby="sidebar-latest">/);
+  assert.match(sidebar,/<h2 class="sidebar-title" id="sidebar-related">Publikasi terkait<\/h2>/);
+  assert.match(sidebar,/<h2 class="sidebar-title" id="sidebar-latest">Publikasi terbaru<\/h2>/);
+  assert.match(sidebar,/<li class="sidebar-feature"><a href="\/news\/terkait-uji">/);
+  assert.match(sidebar,/w=640&amp;fit=max/);
+  assert.match(sidebar,/w=320&amp;fit=max/);
+  assert.match(sidebar,/alt="" width="640" height="360" loading="lazy" decoding="async"/);
+  assert.match(sidebar,/alt="" width="120" height="90" loading="lazy" decoding="async"/);
+  assert.match(sidebar,/<span class="sidebar-index" aria-hidden="true">01<\/span>/);
+  assert.match(sidebar,/class="sidebar-more" href="\/artikel"/);
+  assert.match(sidebar,/class="sidebar-more" href="\/"/);
+  assert.doesNotMatch(sidebar,/<script|onclick=|javascript:/i);
+
   assert.equal((sidebar.match(/href="\/news\/terkait-uji"/g)||[]).length,1);
   assert.equal((sidebar.match(/href="\/news\/berita-uji"/g)||[]).length,1);
   assert.doesNotMatch(sidebar,/artikel-uji|salah-kategori|belum-terbit|rahasia|Terpopuler/);

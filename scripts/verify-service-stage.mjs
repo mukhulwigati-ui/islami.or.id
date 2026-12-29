@@ -33,7 +33,7 @@ const identityPaths = [
   "middleware.ts", "lib/request-policy.ts", "lib/service-availability.ts", "lib/identity-config.mjs", "app/login/page.tsx", "app/akun/page.tsx",
   "app/auth/callback/route.ts", "components/IdentityOnlyLogin.tsx",
   "components/IdentitySignOut.tsx", "components/RestrictedServicePage.tsx",
-  "components/AccountHub.tsx", "components/AccountProfileEditor.tsx", "lib/profile-display.mjs", "app/api/account/display-name/route.ts",
+  "components/AccountHub.tsx", "components/AccountAvatar.tsx", "lib/account-avatar.mjs", "components/AccountProfileEditor.tsx", "lib/profile-display.mjs", "app/api/account/display-name/route.ts",
   "components/Hero.tsx", "components/CampaignDetailClient.tsx", "components/NotificationDropdown.tsx",
   "app/api/programs/route.ts", "app/api/campaign/[slug]/route.ts", "app/page.tsx",
   "app/program/page.tsx", "components/Campaign.tsx", "lib/public-donation-summary.mjs",

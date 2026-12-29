@@ -2,9 +2,10 @@ import Link from "next/link";
 import { BadgeCheck, BookOpen, ChevronRight, CircleHelp, Clock3, HeartHandshake, LockKeyhole, Mail, ReceiptText, ShieldCheck, Store, UserRound } from "lucide-react";
 import IdentitySignOut from "./IdentitySignOut";
 import AccountProfileEditor from "./AccountProfileEditor";
+import AccountAvatar from "./AccountAvatar";
 
 export type ProfileState = {status:"ready";name:string} | {status:"unavailable"|"disabled"};
-type Props = {email:string;profile:ProfileState;url:string;anonKey:string};
+type Props = {avatarUrl:string|null;email:string;profile:ProfileState;url:string;anonKey:string};
 const publicLinks = [
   {label:"Jelajahi program kebaikan",detail:"Informasi program dan kegiatan ISLAMI",href:"/program",Icon:HeartHandshake},
   {label:"Berita, artikel & laporan",detail:"Baca informasi terbaru",href:"https://berita.islami.or.id/",Icon:BookOpen},
@@ -21,7 +22,7 @@ function initials(name:string){
   const words=name.trim().split(/\s+/u).filter(Boolean);
   return words.length>=2?words.slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase():Array.from(words[0]||"SI").slice(0,2).join("").toUpperCase();
 }
-export default function AccountHub({email,profile,url,anonKey}:Props){
+export default function AccountHub({avatarUrl,email,profile,url,anonKey}:Props){
   const displayName=profile.status==="ready"&&profile.name?profile.name:"Sahabat ISLAMI";
   return <main className="min-h-screen space-y-4 bg-slate-50 px-4 pb-24 pt-5">
     <header className="flex items-center justify-between">
@@ -31,7 +32,7 @@ export default function AccountHub({email,profile,url,anonKey}:Props){
     <section aria-label="Identitas akun" className="overflow-hidden rounded-2xl border border-sky-100 bg-white shadow-sm">
       <div className="bg-gradient-to-br from-[#0d5c91] to-[#073b66] px-4 py-5 text-white">
         <div className="flex items-center gap-3">
-          <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/15 text-lg font-extrabold">{initials(displayName)}</div>
+          <AccountAvatar url={avatarUrl} initials={initials(displayName)}/>
           <div className="min-w-0"><p className="text-xs font-medium text-sky-100">Selamat datang,</p><h2 className="break-words text-lg font-extrabold">{displayName}</h2><span className="mt-1 inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-1 text-[11px] font-semibold"><BadgeCheck size={14} aria-hidden="true"/> Email terverifikasi</span></div>
         </div>
       </div>

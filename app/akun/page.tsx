@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import {googleAccountAvatar} from "@/lib/account-avatar.mjs";
 import AccountHub, { type ProfileState } from "@/components/AccountHub";
 import { getProfileDisplayConfig, normalizeDisplayName } from "@/lib/profile-display.mjs";
 import IdentitySignOut from "@/components/IdentitySignOut";
@@ -45,5 +46,5 @@ export default async function IdentityAccountPage() {
       profile = !profileError && data ? {status:"ready",name:normalizeDisplayName(data.name) ?? ""} : {status:"unavailable"};
     } catch { profile = {status:"unavailable"}; }
   }
-  return <AccountHub email={user.email} profile={profile} url={config.url} anonKey={config.key}/>;
+  return <AccountHub avatarUrl={googleAccountAvatar(user)} email={user.email} profile={profile} url={config.url} anonKey={config.key}/>;
 }

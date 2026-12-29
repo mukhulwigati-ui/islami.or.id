@@ -16,6 +16,7 @@ interface CampaignItem {
   targetRaw?: number;
   daysLeft?: number;
   donorsCount?: number;
+  summaryUnavailable?: boolean;
   donors?: any[];
 }
 
@@ -56,11 +57,11 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
                   <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="font-extrabold text-[#0d5c91]">Rp {collected.toLocaleString('id-ID')}</span>
-                      <span className="text-slate-500 font-medium">Donasi tercatat: <strong className="text-slate-800">{donorCount}</strong></span>
+                      <span className="font-extrabold text-[#0d5c91]">{item.summaryUnavailable ? 'Belum tersedia' : 'Rp ' + collected.toLocaleString('id-ID')}</span>
+                      <span className="text-slate-500 font-medium">Donasi tercatat: <strong className="text-slate-800">{item.summaryUnavailable ? '—' : donorCount}</strong></span>
                     </div>
                     <div className="w-full bg-gray-100 h-1.5 overflow-hidden">
-                      <div className="bg-[#ff2e3b] h-full" style={{ width: `${percentage}%` }} />
+                      <div className="bg-[#ff2e3b] h-full" style={{ width: item.summaryUnavailable ? "0%" : `${percentage}%` }} />
                     </div>
                   </div>
                 </div>
@@ -106,11 +107,11 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
                   <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="font-extrabold text-[#0d5c91]">Rp {collected.toLocaleString('id-ID')}</span>
-                      <span className="text-slate-500 font-medium">Donasi tercatat: <strong className="text-slate-800">{donorCount}</strong></span>
+                      <span className="font-extrabold text-[#0d5c91]">{item.summaryUnavailable ? 'Belum tersedia' : 'Rp ' + collected.toLocaleString('id-ID')}</span>
+                      <span className="text-slate-500 font-medium">Donasi tercatat: <strong className="text-slate-800">{item.summaryUnavailable ? '—' : donorCount}</strong></span>
                     </div>
                     <div className="w-full bg-gray-200 h-1.5 overflow-hidden">
-                      <div className="bg-[#ff2e3b] h-full" style={{ width: `${percentage}%` }} />
+                      <div className="bg-[#ff2e3b] h-full" style={{ width: item.summaryUnavailable ? "0%" : `${percentage}%` }} />
                     </div>
                   </div>
                 </Link>
@@ -145,11 +146,11 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
                   <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs">
-                      <span className="font-extrabold text-[#0d5c91]">Rp {collected.toLocaleString('id-ID')}</span>
-                      <span className="text-slate-500 font-medium">Donasi tercatat: <strong className="text-slate-800">{donorCount}</strong></span>
+                      <span className="font-extrabold text-[#0d5c91]">{item.summaryUnavailable ? 'Belum tersedia' : 'Rp ' + collected.toLocaleString('id-ID')}</span>
+                      <span className="text-slate-500 font-medium">Donasi tercatat: <strong className="text-slate-800">{item.summaryUnavailable ? '—' : donorCount}</strong></span>
                     </div>
                     <div className="w-full bg-gray-200 h-1.5 overflow-hidden">
-                      <div className="bg-[#ff2e3b] h-full" style={{ width: `${percentage}%` }} />
+                      <div className="bg-[#ff2e3b] h-full" style={{ width: item.summaryUnavailable ? "0%" : `${percentage}%` }} />
                     </div>
                   </div>
                 </Link>
@@ -182,8 +183,8 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
                   <div className="flex-1 space-y-1.5 py-0.5">
                     <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>
                     <div className="flex justify-between text-[11px] text-slate-500 font-medium pt-0.5">
-                      <span>Terkumpul<br/><strong className="text-[#0d5c91] font-bold">Rp {collected.toLocaleString('id-ID')}</strong></span>
-                      <span className="text-right">Donasi tercatat<br/><strong className="text-slate-800 font-bold">{donorCount}</strong></span>
+                      <span>Terkumpul<br/><strong className="text-[#0d5c91] font-bold">{item.summaryUnavailable ? 'Belum tersedia' : 'Rp ' + collected.toLocaleString('id-ID')}</strong></span>
+                      <span className="text-right">Donasi tercatat<br/><strong className="text-slate-800 font-bold">{item.summaryUnavailable ? '—' : donorCount}</strong></span>
                     </div>
                   </div>
                 </Link>

@@ -1,6 +1,7 @@
 // app/api/campaign/[slug]/route.ts
 import { NextResponse } from 'next/server';
 import { createClient } from '@sanity/client';
+import { PUBLIC_SUMMARY_PROJECTION, PUBLIC_SUMMARY_REQUIRED, PUBLIC_TRANSACTION_FILTER, resolvePublicDonationSummary } from '@/lib/public-donation-summary.mjs';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,7 +10,7 @@ const client = createClient({
   dataset: process.env.NEXT_PUBLIC_SANITY_DATASET || 'production',
   useCdn: false, // Wajib false agar data langsung ditarik real-time
   apiVersion: '2024-01-01',
-  token: process.env.SANITY_API_TOKEN,
+  perspective: "published",
 });
 
 export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -29,7 +30,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       "imageUrl": image.asset->url,
       "thumbnailUrl": thumbnail.asset->url,
       "bannerUrl": banner.asset->url,
-      "donorsCount": count(*[_type == "donationTransaction" && (programId == ^._id || programName == ^.title) && status == "success"]),
+      "donorsCount": select(${PUBLIC_SUMMARY_REQUIRED} => null, count(*[_type == "donationTransaction" && ${PUBLIC_TRANSACTION_FILTER} && (programId == ^._id || programName == ^.title) && status == "success"])),
+      ${PUBLIC_SUMMARY_PROJECTION},
       "reports": reports[]{
         title,
         content,
@@ -43,6 +45,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       return NextResponse.json({ success: false, message: 'Campaign tidak ditemukan' }, { status: 404 });
     }
 
+    const summary = resolvePublicDonationSummary(data.publicDonationSummary, data.slug, data.publicSummaryRequired, {
+      collectedAmount: data.collectedRaw || 0,
+      targetAmount: data.targetAmount || 50000000,
+      donorsCount: Number.isSafeInteger(data.donorsCount) && data.donorsCount >= 0 ? data.donorsCount : 0,
+    });
+    if (!summary) return NextResponse.json({ success: false, message: "Ringkasan donasi sementara belum tersedia." }, {status:503,headers:{"Cache-Control":"no-store"}});
+
     // 🚀 MASTER LOGIC: Pilih gambar mana pun yang tersedia dari database Sanity
     const finalImageUrl = data.mainImageUrl || data.imageUrl || data.thumbnailUrl || data.bannerUrl || null;
 
@@ -54,10 +63,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
         slug: data.slug,
         category: data.category,
         description: data.description,
-        targetAmount: data.targetAmount || 50000000,
-        collectedRaw: data.collectedRaw || 0,
+        targetAmount: summary.targetAmount,
+        collectedRaw: summary.collectedAmount,
         image: finalImageUrl, // Disamakan agar sesuai dengan pemanggilan di komponen frontend
-        donorsCount: Number.isSafeInteger(data.donorsCount) && data.donorsCount >= 0 ? data.donorsCount : null,
+        donorsCount: summary.donorsCount,
         reports: data.reports || []
       }
     });

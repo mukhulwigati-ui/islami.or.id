@@ -1,7 +1,9 @@
 // app/api/programs/route.ts
 
 import { NextResponse } from "next/server";
-import { clientPublik as client } from "@/lib/sanity";
+import { clientPublik } from "@/lib/sanity";
+import { PUBLIC_SUMMARY_PROJECTION, PUBLIC_SUMMARY_REQUIRED, PUBLIC_TRANSACTION_FILTER, resolvePublicDonationSummary } from "@/lib/public-donation-summary.mjs";
+const client = clientPublik.withConfig({ useCdn: false, perspective: "published", token: undefined });
 
 // ============================================================================
 // NEXT CONFIG
@@ -38,6 +40,8 @@ interface ProgramData {
   description?: unknown;
 
   donors?: ProgramDonor[];
+  publicDonationSummary?: unknown;
+  publicSummaryRequired?: boolean;
 
   reports?: unknown[];
 }
@@ -211,18 +215,17 @@ export async function GET() {
 
             description,
 
-            donors[] {
-              orderId,
-              transactionId
-            },
+            ${PUBLIC_SUMMARY_PROJECTION},
+            "donors": select(${PUBLIC_SUMMARY_REQUIRED} => [], donors[]{orderId, transactionId}),
 
             reports
           },
 
-        "transactions":
+        "transactions": select(${PUBLIC_SUMMARY_REQUIRED} => [],
           *[
             _type ==
               "donationTransaction"
+            && ${PUBLIC_TRANSACTION_FILTER}
             &&
             status ==
               "success"
@@ -258,7 +261,7 @@ export async function GET() {
 
             "programTitle":
               programName->title
-          }
+          })
       }
     `;
 
@@ -554,6 +557,11 @@ export async function GET() {
             ) ||
             50_000_000;
 
+          const summary = resolvePublicDonationSummary(program.publicDonationSummary, program.slug, program.publicSummaryRequired, {
+            collectedAmount: rawAmount, donorsCount: totalDonorsCount, targetAmount,
+          });
+          if (!summary) return null;
+
           // ===================================================================
           // RESPONSE PROGRAM
           // ===================================================================
@@ -591,28 +599,14 @@ export async function GET() {
 
             collected:
               formatRupiah(
-                rawAmount
+                summary.collectedAmount
               ),
 
             collectedRaw:
-              rawAmount,
+              summary.collectedAmount,
 
             collectedAmount:
-              rawAmount,
-
-            // ---------------------------------------------------------------
-            // DEBUG/SINKRONISASI
-            //
-            // Bisa membantu kita mengetahui sumber total.
-            // Tidak mengganggu frontend.
-            // ---------------------------------------------------------------
-
-            transactionCollectedAmount:
-              transactionTotal,
-
-            storedCollectedAmount,
-
-            storedCollectedRaw,
+              summary.collectedAmount,
 
             // ---------------------------------------------------------------
             // TARGET
@@ -620,10 +614,10 @@ export async function GET() {
 
             target:
               formatRupiah(
-                targetAmount
+                summary.targetAmount
               ),
 
-            targetAmount,
+            targetAmount: summary.targetAmount,
 
             // ---------------------------------------------------------------
             // DATA PROGRAM
@@ -644,7 +638,7 @@ export async function GET() {
             // Deduplication identifiers are server-only and not needed by the public UI.
 
             donorsCount:
-              totalDonorsCount,
+              summary.donorsCount,
 
             // ---------------------------------------------------------------
             // REPORT
@@ -663,6 +657,12 @@ export async function GET() {
     // =========================================================================
     // RESPONSE
     // =========================================================================
+
+    if (formattedData.some(item => item === null)) {
+      return NextResponse.json({ success: false, message: "Ringkasan donasi sementara belum tersedia." }, {
+        status: 503, headers: { "Cache-Control": "no-store" },
+      });
+    }
 
     return NextResponse.json(
       {

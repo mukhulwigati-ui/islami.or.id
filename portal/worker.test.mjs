@@ -59,7 +59,7 @@ test("existing article links remain canonical to www; detail is safe and readabl
   assert.match(body,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(body,/javascript:|<script>/);
   assert.match(body,/<ul><li>satu<\/li><li>dua<\/li><\/ul>/);
-  assert.equal((body.match(/<h1>/g)||[]).length,1);
+  assert.equal((body.match(/<h1(?:\s[^>]*)?>/g)||[]).length,1);
 });
 test("Laporan Umum is an honest empty state, not a donor or transaction feed",async()=>{
   const seen=[];
@@ -209,4 +209,84 @@ test("empty and invalid search terms do not query the CMS; pagination keeps sear
   const html=await r.text();
   assert.match(html,/href="\/cari\?q=jadwal%20salat&amp;page=3"/);
   assert.match(html,/href="\/cari\?q=jadwal%20salat"/);
+});
+
+test("article detail has readable editorial structure, actual WIB publication time and native sharing",async()=>{
+  const data={...example,editorialExcerpt:"",publishedAt:"2025-01-02T01:06:00.000Z"};
+  const resp=await handleRequest(req("/news/artikel-uji"),stub(data));
+  const body=await resp.text();
+  assert.equal(resp.status,200);
+  assert.match(body,/<nav class="crumbs" aria-label="Jejak navigasi">/);
+  assert.match(body,/<h1 id="article-title">Judul &lt;b&gt;publik&lt;\/b&gt;<\/h1>/);
+  assert.match(body,/<span class="dek-label">Cuplikan:<\/span> Isi singkat &amp; berguna/);
+  assert.match(body,/Publikasi ISLAMI/);
+  assert.doesNotMatch(body,/Redaksi ISLAMI ·|Oleh /);
+  assert.match(body,/Diterbitkan 2 Januari 2025, 08:06 WIB/);
+  assert.match(body,/src="https:\/\/www.islami.or.id\/images\/icon-192x192.png"/);
+  const canonical=MAIN_ORIGIN+"/news/artikel-uji";
+  const encoded=encodeURIComponent(canonical);
+  assert.ok(body.includes("https://wa.me/?text=" + encodeURIComponent(data.title+" "+canonical)));
+  assert.ok(body.includes("https://www.facebook.com/sharer/sharer.php?u="+encoded));
+  assert.ok(body.includes("https://twitter.com/intent/tweet?text="+encodeURIComponent(data.title)+"&amp;url="+encoded));
+  assert.ok(body.includes("https://t.me/share/url?url="+encoded+"&amp;text="+encodeURIComponent(data.title)));
+  assert.match(body,/target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"/);
+  assert.match(body,/id="share-url" readonly value="https:\/\/www.islami.or.id\/news\/artikel-uji"/);
+  assert.match(body,/aria-label="Perbesar gambar artikel"/);
+  assert.match(body,/w=1600&amp;fit=max/);
+  assert.match(body,/<figcaption>Ilustrasi AI<\/figcaption>/);
+  assert.match(resp.headers.get("content-security-policy"),/script-src 'none'/);
+  assert.doesNotMatch(body,/<script>|navigator\.clipboard|window\.open/);
+  assert.match(body,/class="article-grid single"/);
+  assert.match(body,/grid-template-columns:minmax\(0,2\.15fr\) minmax\(250px,1fr\)/);
+});
+
+test("explicit editorial excerpt is used as supplied, without falsely labeling it a generated summary",async()=>{
+  const r=await handleRequest(req("/news/artikel-uji"),stub({...example,editorialExcerpt:"Ringkasan editor <b>asli</b>"}));
+  const body=await r.text();
+  assert.match(body,/<p class="article-dek">Ringkasan editor &lt;b&gt;asli&lt;\/b&gt;<\/p>/);
+  assert.doesNotMatch(body,/<span class="dek-label">Cuplikan:/);
+});
+
+test("related and recent article sidebar only queries same published news selector; current article and duplicates excluded",async()=>{
+  const related={...example,slug:"terkait-uji",title:"Judul Terkait Asli",category:"artikel"};
+  const recent={...example,slug:"berita-uji",title:"Berita Lainnya",category:"berita"};
+  const seen=[];
+  let requests=0;
+  const fetcher=async(raw,init)=>{
+    const isDetail=++requests===1;
+    return stub(isDetail ? example : {
+      related:[example,{...recent,slug:"salah-kategori"},related,related,{...related,slug:"belum-terbit",publishedAt:"2099-01-01T00:00:00Z"}],
+      recent:[example,related,recent,recent,{...recent,slug:"rahasia",category:"private"}],
+    },seen)(raw,init);
+  };
+  const r=await handleRequest(req("/news/artikel-uji"),fetcher);
+  const body=await r.text();
+  assert.equal(r.status,200);
+  assert.equal(requests,2);
+  assert.equal(seen[1].searchParams.get("$category"),'"artikel"');
+  assert.equal(seen[1].searchParams.get("$slug"),'"artikel-uji"');
+  assert.match(seen[1].searchParams.get("query"),/category->slug.current == \$category/);
+  assert.match(seen[1].searchParams.get("query"),/slug.current != \$slug/);
+  const sidebar=body.split('<aside class="article-sidebar"')[1].split('</aside>')[0];
+  assert.ok(sidebar);
+  assert.match(sidebar,/Publikasi terkait/);
+  assert.match(sidebar,/Publikasi terbaru/);
+  assert.equal((sidebar.match(/href="\/news\/terkait-uji"/g)||[]).length,1);
+  assert.equal((sidebar.match(/href="\/news\/berita-uji"/g)||[]).length,1);
+  assert.doesNotMatch(sidebar,/artikel-uji|salah-kategori|belum-terbit|rahasia|Terpopuler/);
+  assert.match(body,/class="article-related" aria-label="Baca juga"/);
+});
+
+test("related feed outage gracefully leaves full published detail available",async()=>{
+  let requests=0;
+  const r=await handleRequest(req("/news/artikel-uji"),async(...args)=>{
+    if (++requests===1) return stub(example)(...args);
+    return new Response("temporary error",{status:503});
+  });
+  assert.equal(r.status,200);
+  const body=await r.text();
+  assert.match(body,/Judul &lt;b&gt;publik/);
+  assert.match(body,/https:\/\/sihat.kemenag.go.id\/jadwal-salat/);
+  assert.match(body,/class="article-grid single"/);
+  assert.doesNotMatch(body,/<aside class="article-sidebar"/);
 });

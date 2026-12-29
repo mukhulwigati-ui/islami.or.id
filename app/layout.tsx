@@ -1,11 +1,11 @@
 // app/layout.tsx
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Script from "next/script";
 
 import LayoutClientWrapper from "@/components/LayoutClientWrapper";
-import BottomNav from "@/components/BottomNav";
+import MobileAppShell from "@/components/MobileAppShell";
 
 import "./globals.css";
 
@@ -251,6 +251,8 @@ export const metadata: Metadata = {
 // ROOT LAYOUT
 // ============================================================================
 
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -298,15 +300,11 @@ export default function RootLayout({
         {/* MAIN APPLICATION */}
         {/* ================================================================ */}
 
-        <LayoutClientWrapper>
-          {children}
-        </LayoutClientWrapper>
-
-        {/* ================================================================ */}
-        {/* GLOBAL BOTTOM NAVIGATION */}
-        {/* ================================================================ */}
-
-        <BottomNav />
+        <MobileAppShell>
+          <LayoutClientWrapper>
+            {children}
+          </LayoutClientWrapper>
+        </MobileAppShell>
       </body>
     </html>
   );

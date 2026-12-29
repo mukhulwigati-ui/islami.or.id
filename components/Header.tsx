@@ -25,29 +25,30 @@ export default function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-[#4a2e1b] text-white shadow-md border-b border-[#c59b27]/30">
+    <header className="islami-app-header sticky top-0 z-30 w-full bg-white text-stone-800 border-b border-stone-200">
       {/* Container utama dikunci di max-w-md agar sejajar presisi dengan konten app mobile */}
-      <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div className="mx-auto px-4 h-[60px] flex items-center justify-between gap-3">
         
         {/* 1. Logo Yayasan */}
         <Link href="/" className="flex items-center shrink-0">
-          <div className="relative h-8 w-auto flex items-center overflow-hidden">
+          <div className="relative h-7 w-auto flex items-center overflow-hidden">
             <img 
               src="/images/logo-islami.png" 
               alt="Logo islami.or.id" 
-              className="h-full w-auto object-contain brightness-0 invert" 
+              className="h-full w-auto object-contain"
             />
           </div>
         </Link>
 
         {/* 2. Search Bar Rounded (Pill Shape) dengan Warna Baru */}
-        <form onSubmit={handleSearchSubmit} className="relative flex-1">
+        <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0">
           <div className="relative flex items-center w-full">
             <Search className="absolute left-3.5 w-4 h-4 text-stone-500 pointer-events-none stroke-[2.2]" />
             <input
-              type="text"
-              placeholder="Cari Nama Program"
-              className="w-full bg-stone-100 text-stone-900 text-xs font-medium pl-9 pr-4 py-2 rounded-full placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-[#c59b27]/50 shadow-inner transition-all"
+              type="search"
+              aria-label="Cari program atau artikel"
+              placeholder="Cari program"
+              className="w-full min-w-0 bg-stone-50 border border-stone-200 text-stone-900 text-sm pl-9 pr-3 h-9 rounded-lg placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-[#c59b27]/60 transition-all"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />

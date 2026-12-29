@@ -324,3 +324,55 @@ test("same footer is present on article detail, sections, search and real not-fo
     assert.match(body,/href="https:\/\/www.islami.or.id\/kontak"/);
   }
 });
+
+test("search renders a compact text-first result list with real source path, date, category and excerpt",async()=>{
+  const malicious={...example,slug:"judul-lain",title:"Kabar <img onerror=alert(1)>",excerpt:"Isi <script>alert(1)</script> & informasi jadwal salat "+("panjang ".repeat(80))};
+  const r=await handleRequest(req("/cari?q=jadwal+salat"),stub([example,malicious]));
+  const html=await r.text();
+  const main=html.split('<main id="main" class="wrap">')[1].split("</main>")[0];
+  assert.match(main,/Hasil pencarian untuk “jadwal salat”/);
+  assert.match(main,/2 hasil pada halaman 1/);
+  assert.match(main,/<ol class="search-result-list" aria-label="Hasil yang ditemukan">/);
+  assert.equal((main.match(/class="search-result"/g)||[]).length,2);
+  assert.match(main,/href="\/news\/artikel-uji"/);
+  assert.match(main,/berita.islami.or.id › news › artikel-uji/);
+  assert.match(main,/<h2 class="search-result-title">Judul &lt;b&gt;publik&lt;\/b&gt;<\/h2>/);
+  assert.match(main,/2 Januari 2025<\/time> · Artikel — Isi singkat &amp; berguna/);
+  assert.match(main,/Isi &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; informasi/);
+  assert.match(main,/panjang…/);
+  assert.match(main,/<strong>jadwal<\/strong> <strong>salat<\/strong>/);
+  assert.doesNotMatch(main,/class="card"|class="grid"|cdn\.sanity\.io|<script>|<img onerror/);
+  assert.match(html,/\.search-results\{width:min\(100%,700px\)/);
+  assert.match(html,/@media\(min-width:800px\)\{\.search-results/);
+  assert.equal((main.match(/<h1>/g)||[]).length,1);
+  assert.match(r.headers.get("content-security-policy"),/script-src 'none'/);
+});
+test("search empty state is query-specific and pagination does not invent totals",async()=>{
+  const empty=await handleRequest(req("/cari?q=xyz"),stub([]));
+  const emptyHtml=await empty.text();
+  assert.match(emptyHtml,/Hasil pencarian untuk “xyz”/);
+  assert.match(emptyHtml,/Tidak ditemukan publikasi yang sesuai/);
+  assert.match(emptyHtml,/Periksa kembali ejaan kata kunci/);
+  assert.doesNotMatch(emptyHtml,/<ol class="search-result-list"|hasil pada halaman/);
+  const data=Array.from({length:19},(_,i)=>({...example,slug:"hasil-"+i}));
+  const r=await handleRequest(req("/cari?q=jadwal+salat&page=2"),stub(data));
+  const html=await r.text();
+  assert.match(html,/18 hasil pada halaman 2 · Masih ada hasil lainnya/);
+  assert.equal((html.match(/class="search-result"/g)||[]).length,18);
+  assert.doesNotMatch(html,/href="\/news\/hasil-18"/);
+  assert.match(html,/aria-label="Halaman hasil pencarian"/);
+  assert.match(html,/href="\/cari\?q=jadwal%20salat&amp;page=3" rel="next"/);
+});
+
+test("search prefers actual matching body text when ordinary excerpt does not contain a query term",async()=>{
+  const seen=[];
+  const docs=[{...example,excerpt:"Ringkasan awal artikel",matchingExcerpt:"Pengantar ".repeat(40)+"guru <img onerror=alert(1)> berperan dalam pendidikan."},{...example,slug:"artikel-dua",excerpt:"Ringkasan guru dari redaksi",matchingExcerpt:"Bagian guru kedua"}];
+  const r=await handleRequest(req("/cari?q=guru+pendidikan"),stub(docs,seen));
+  const h=await r.text();
+  assert.equal(r.status,200);
+  assert.match(seen[0].searchParams.get("query"),/matchingExcerpt.*match \$terms\[0\].*match \$terms\[1\].*children\[0\.\.\.64\]/);
+  assert.deepEqual(JSON.parse(seen[0].searchParams.get("$terms")),["guru","pendidikan"]);
+  assert.match(h,/…Pengantar .*<strong>guru<\/strong> &lt;img onerror=alert\(1\)&gt; berperan dalam <strong>pendidikan<\/strong>\./);
+  assert.match(h,/Ringkasan <strong>guru<\/strong> dari redaksi/);
+  assert.doesNotMatch(h,/Ringkasan awal artikel|Bagian guru kedua|<img onerror/);
+});

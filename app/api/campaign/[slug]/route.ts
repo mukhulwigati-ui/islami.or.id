@@ -29,11 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
       "imageUrl": image.asset->url,
       "thumbnailUrl": thumbnail.asset->url,
       "bannerUrl": banner.asset->url,
-      "donors": *[_type == "donationTransaction" && (programId == ^._id || programName == ^.title) && status == "success"] {
-        "name": donorName,
-        "amount": amount,
-        "date": _createdAt
-      },
+      "donorsCount": count(*[_type == "donationTransaction" && (programId == ^._id || programName == ^.title) && status == "success"]),
       "reports": reports[]{
         title,
         content,
@@ -61,7 +57,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
         targetAmount: data.targetAmount || 50000000,
         collectedRaw: data.collectedRaw || 0,
         image: finalImageUrl, // Disamakan agar sesuai dengan pemanggilan di komponen frontend
-        donors: data.donors || [],
+        donorsCount: Number.isSafeInteger(data.donorsCount) && data.donorsCount >= 0 ? data.donorsCount : null,
         reports: data.reports || []
       }
     });

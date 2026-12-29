@@ -48,6 +48,7 @@ test("legacy page does not confirm a payment without verification and public dis
   assert.ok(!thanks.includes("Paid / Success"));
   const programs = readFileSync(new URL("../app/api/programs/route.ts", import.meta.url), "utf8");
   assert.ok(programs.includes("const totalDonorsCount = combinedDonors.length"));
-  assert.ok(programs.includes("combinedDonors.map(({ name, amount, date })"));
+  assert.ok(!programs.includes("donors: combinedDonors"));
+  assert.ok(!programs.includes("donorName"));
   assert.ok(!programs.includes("donorPhone"));
 });

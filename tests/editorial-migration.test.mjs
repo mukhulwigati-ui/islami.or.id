@@ -31,9 +31,11 @@ test("main sitemap omits migrated editorial URLs; donation and private routes re
   assert.match(sitemap,/campaigns.*Item/);
   assert.match(sitemap,/add\(\x60\/campaign\//);
   const middleware=read("middleware.ts");
-  assert.match(middleware,/pathname === "\/news" \|\| request.nextUrl.pathname.startsWith\("\/news\/"\)/);
+  assert.match(read("lib/request-policy.ts"), /"\/news"/);
   assert.match(middleware,/supabase.auth.getUser/);
-  assert.match(middleware,/pathname\.startsWith\('\/akun'\).*pathname\.startsWith\('\/donasi-saya'\)/);
+  assert.match(middleware,/policy === "public"/);
+  assert.match(middleware,/getIdentityConfig\(\)/);
+  assert.match(read("app/donasi-saya/page.tsx"),/RestrictedServicePage/);
 });
 test("all public editorial navigation uses fixed dedicated portal and matching published selector",()=>{
   const portal=read("portal/worker.mjs");

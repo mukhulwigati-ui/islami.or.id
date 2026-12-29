@@ -1,59 +1,71 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { NextResponse, type NextRequest } from 'next/server';
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { AUTH_ORIGIN, getIdentityConfig } from "@/lib/service-availability";
 
-export async function middleware(request: NextRequest) {
-  // Legacy public editorial URLs redirect independently of sessions. Never
-  // invoke account authentication or refresh cookies on these migrated routes.
-  if (request.nextUrl.pathname === "/news" || request.nextUrl.pathname.startsWith("/news/")) {
-    return NextResponse.next();
-  }
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
+import { classifyRequest } from "@/lib/request-policy";
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get(name: string) {
-          return request.cookies.get(name)?.value;
-        },
-        set(name: string, value: string, options: CookieOptions) {
-          response.cookies.set({ name, value, ...options });
-        },
-        remove(name: string, options: CookieOptions) {
-          response.cookies.delete({ name, ...options });
-        },
-      },
-    }
-  );
-
-  // Memeriksa status user
-  const { data: { user } } = await supabase.auth.getUser();
-
-  // Proteksi: Jika user belum login dan mencoba mengakses rute 'akun' atau 'donasi-saya',
-  // arahkan mereka ke halaman login
-  if (!user && (request.nextUrl.pathname.startsWith('/akun') || request.nextUrl.pathname.startsWith('/donasi-saya'))) {
-    return NextResponse.redirect(new URL('/login', request.url));
-  }
-
+function privateHeaders(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }
 
-// Menentukan rute mana saja yang akan diproses oleh middleware
+export async function middleware(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  const policy = classifyRequest(pathname, request.method);
+  // Public methods and routes are explicit, never dependent on credentials.
+  if (policy === "deny") {
+    return privateHeaders(NextResponse.json({
+      success: false, code: "SERVICE_TEMPORARILY_UNAVAILABLE",
+      message: "Layanan sementara belum tersedia.",
+    }, { status: 503 }));
+  }
+  if (policy === "not-found") {
+    return privateHeaders(new NextResponse("Halaman tidak ditemukan.", { status: 404 }));
+  }
+  if (policy === "public") return NextResponse.next();
+  // Exact login/callback and reviewed maintenance pages cannot access accounts.
+  if (policy === "identity-entry" || policy === "maintenance-page") {
+    return privateHeaders(NextResponse.next());
+  }
+
+  const config = getIdentityConfig();
+  if (!config) {
+    // The account page returns honest maintenance UI; do not instantiate
+    // an SDK or contact the Auth backend when the identity stage is off.
+    return privateHeaders(NextResponse.next());
+  }
+
+  let response = NextResponse.next({ request });
+  try {
+    const supabase = createServerClient(config.url, config.key, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: updates => {
+          for (const { name, value } of updates) request.cookies.set(name, value);
+          response = NextResponse.next({ request });
+          for (const { name, value, options } of updates) {
+            response.cookies.set(name, value, { ...options, path: "/", secure: true, sameSite: "lax", domain: undefined });
+          }
+        },
+      },
+    });
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user?.id) {
+      const denied = NextResponse.redirect(AUTH_ORIGIN + "/login");
+      for (const cookie of response.cookies.getAll()) denied.cookies.set(cookie);
+      return privateHeaders(denied);
+    }
+    // /akun revalidates identity and email confirmation on the server;
+    // passing this refresh layer grants no data/transaction access.
+    return privateHeaders(response);
+  } catch {
+    return privateHeaders(NextResponse.redirect(AUTH_ORIGIN + "/login"));
+  }
+}
+
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - auth (callback)
-     * - login (halaman login)
-     */
-    '/((?!_next/static|_next/image|favicon.ico|auth|login).*)',
-  ],
+  // Match all paths, including apparent files on protected surfaces.
+  matcher: ["/:path*"],
 };

@@ -225,7 +225,10 @@ const nextConfig: NextConfig = {
       },
       ...PRIVATE_PATHS.map(path => ({
         source: `${path}/:path*`,
-        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+        headers: [
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          ...(path === "/api" ? [] : [{ key: "Cache-Control", value: "private, no-store, max-age=0" }]),
+        ],
       })),
       { source: "/search", headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }] },
     ];
@@ -239,9 +242,18 @@ const nextConfig: NextConfig = {
 export default withPWA({
   dest: "public",
 
-  cacheOnFrontEndNav: true,
+  cacheOnFrontEndNav: false,
 
-  aggressiveFrontEndNavCaching: true,
+  aggressiveFrontEndNavCaching: false,
+
+  extendDefaultRuntimeCaching: true,
+  workboxOptions: {
+    runtimeCaching: [{
+      urlPattern: ({ sameOrigin, url }) => sameOrigin &&
+        /^\/(?:api|admin|dashboard|auth|login|register|profile|akun|donasi-saya|favorit|notifikasi|pengaturan|kuitansi|referral|studio|checkout|payment|pay-qris|donation|thank-you|fundraiser)(?:\/|$)/.test(url.pathname),
+      handler: "NetworkOnly",
+    }],
+  },
 
   reloadOnOnline: true,
 

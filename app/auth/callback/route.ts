@@ -1,40 +1,44 @@
-import { createServerClient, type CookieOptions } from '@supabase/ssr';
-import { cookies } from 'next/headers';
-import { NextResponse } from 'next/server';
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { AUTH_ORIGIN, getIdentityConfig } from "@/lib/service-availability";
+
+export const dynamic = "force-dynamic";
+const headers = { "Cache-Control": "private, no-store, max-age=0", "X-Robots-Tag": "noindex, nofollow" };
+
+function loginFailure() {
+  const response = NextResponse.redirect(AUTH_ORIGIN + "/login");
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  return response;
+}
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
-  const code = searchParams.get('code');
+  const config = getIdentityConfig();
+  if (!config) return Response.json({ success: false, message: "Layanan akun sementara belum tersedia." }, { status: 503, headers });
 
-  if (code) {
-    const cookieStore = await cookies(); // Pastikan await di sini
-    
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          get(name: string) {
-            return cookieStore.get(name)?.value;
-          },
-          set(name: string, value: string, options: CookieOptions) {
-            // Menambahkan path: '/' agar cookie berlaku di semua halaman
-            cookieStore.set({ name, value, ...options, path: '/' });
-          },
-          remove(name: string, options: CookieOptions) {
-            cookieStore.delete({ name, ...options, path: '/' });
-          },
+  const url = new URL(request.url);
+  if (url.origin !== AUTH_ORIGIN) return Response.json({ success: false }, { status: 400, headers });
+  const code = url.searchParams.get("code");
+  if (!code) return loginFailure();
+
+  const cookieStore = await cookies();
+  const response = NextResponse.redirect(AUTH_ORIGIN + "/akun");
+  for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+  try {
+    const supabase = createServerClient(config.url, config.key, {
+      cookies: {
+        getAll: () => cookieStore.getAll(),
+        setAll: updates => {
+          for (const { name, value, options } of updates) {
+            response.cookies.set(name, value, { ...options, path: "/", domain: undefined, secure: true, sameSite: "lax" });
+          }
         },
-      }
-    );
-
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    
-    if (!error) {
-      return NextResponse.redirect(`${origin}/`);
-    }
+      },
+    });
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error || !data.user?.id || !data.user.email || !data.user.email_confirmed_at) return loginFailure();
+    return response;
+  } catch {
+    return loginFailure();
   }
-
-  // Jika gagal, arahkan kembali ke login
-  return NextResponse.redirect(`${origin}/login`);
 }

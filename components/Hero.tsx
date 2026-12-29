@@ -6,7 +6,6 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { X, UserPlus, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
-import { createBrowserClient } from '@supabase/ssr';
 
 export interface HeroBanner {
   _id: string;
@@ -48,10 +47,6 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
-  const supabase = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
 
   const allCategories = [
     { name: 'Zakat', icon: '/images/zakat.jpg', href: '/campaign/zakat-maal', glowing: true },
@@ -77,20 +72,7 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
     return () => clearInterval(timer);
   }, [banners.length]);
 
-  // Handler Login Google
-  const handleGoogleLogin = async () => {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: {
-          redirectTo: `${window.location.origin}/akun`,
-        },
-      });
-      if (error) throw error;
-    } catch (err: any) {
-      alert('Gagal masuk dengan Google: ' + err.message);
-    }
-  };
+  const handleAccountLogin = () => router.push('/login');
 
   return (
     <div className="w-full mx-auto space-y-4">
@@ -245,27 +227,22 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
                 Gabung Member Islami.id
               </h4>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Nikmati kemudahan berdonasi, catat riwayat amal, dan pantau program kebaikan dalam satu akun eksklusif.
+                Informasi akun dapat diakses melalui halaman masuk. Layanan donasi dan riwayat masih dalam pemeliharaan.
               </p>
             </div>
 
             <div className="space-y-3 pt-2">
               <button
-                onClick={handleGoogleLogin}
+                onClick={handleAccountLogin}
                 className="w-full bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold text-xs sm:text-sm py-3 px-4 rounded-xl transition shadow-xs flex items-center justify-center gap-3 cursor-pointer"
               >
-                <svg className="w-5 h-5" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
-                  <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.19v3.15C3.17 21.3 7.28 24 12 24z"/>
-                  <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.19C.43 8.12 0 9.87 0 12s.43 3.88 1.19 5.42l4.09-3.15z"/>
-                  <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.28 0 3.17 2.7 1.19 6.58l4.09 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                </svg>
-                <span>Masuk / Daftar dengan Google</span>
+                <ArrowRight className="w-5 h-5" />
+                <span>Masuk ke akun ISLAMI</span>
               </button>
 
               <div className="flex items-center gap-2 text-[10px] text-slate-400 justify-center pt-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Autentikasi aman & terverifikasi otomatis</span>
+                <span>Periksa ketersediaan layanan akun</span>
               </div>
             </div>
 

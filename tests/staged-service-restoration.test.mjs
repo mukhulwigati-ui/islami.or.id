@@ -22,8 +22,10 @@ test("all request methods and route surfaces fail closed in both credential stat
   for (const env of [{}, {ISLAMI_ACCOUNT_STAGE:"identity-only",NEXT_PUBLIC_SUPABASE_URL:"https://vnneqinjvfxqkukvcyzm.supabase.co",NEXT_PUBLIC_SUPABASE_ANON_KEY:"sb_publishable_fixture"}]) {
     assert.equal(Boolean(getIdentityConfig(env)), env.ISLAMI_ACCOUNT_STAGE === "identity-only");
     for (const method of ["GET","HEAD"]) {
-      for (const route of ["/","/program","/campaign/a-program","/news/a-article","/sitemap.xml","/robots.txt","/api/programs","/api/news","/api/search","/api/news/a","/api/campaign/a","/images/banner.png","/_next/static/chunks/a.js","/sw.js"]) assert.equal(classifyRequest(route,method),"public",route);
+      for (const route of ["/","/program","/campaign/a-program","/news/a-article","/news/invalid%20slug","/sitemap.xml","/robots.txt","/api/programs","/api/news","/api/search","/api/news/a","/api/campaign/a","/images/banner.png","/_next/static/chunks/a.js","/sw.js"]) assert.equal(classifyRequest(route,method),"public",route);
       for (const route of ["/admin","/dashboard","/studio","/studio/x.js","/profile","/register","/checkout","/payment","/thank-you","/fundraiser","/akun/other","/auth/other","/login/other","/api/donate","/api/unknown","/api/unknown.js","/api/news/a/b","/api/news/a%2fb","/api/../admin"]) assert.equal(classifyRequest(route,method),"deny",route);
+      assert.equal(classifyRequest("/missing-fixture",method),"not-found");
+      assert.equal(classifyRequest("/manifest.webmanifest",method),"public");
       assert.equal(classifyRequest("/login",method),"identity-entry");
       assert.equal(classifyRequest("/auth/callback",method),"identity-entry");
       assert.equal(classifyRequest("/akun",method),"identity-account");

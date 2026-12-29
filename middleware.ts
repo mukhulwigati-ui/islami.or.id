@@ -21,6 +21,9 @@ export async function middleware(request: NextRequest) {
       message: "Layanan sementara belum tersedia.",
     }, { status: 503 }));
   }
+  if (policy === "not-found") {
+    return privateHeaders(new NextResponse("Halaman tidak ditemukan.", { status: 404 }));
+  }
   if (policy === "public") return NextResponse.next();
   // Exact login/callback and reviewed maintenance pages cannot access accounts.
   if (policy === "identity-entry" || policy === "maintenance-page") {

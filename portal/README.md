@@ -32,7 +32,12 @@ fallback. The search form submits only a same-host GET to `/cari?q=…` and
 queries the same published editorial selector with bounded, parameterized
 search terms. Search responses are noindex, no-store and excluded from the
 sitemap; no private or financial content, external search service, scripts, or
-user credentials are involved.
+user credentials are involved. A light-gray global footer uses the same
+official logo with verified existing main-site pages for contact, privacy,
+terms, support and site map; portal section and public main-site service
+shortcuts; and an official contact-page link rather than unverified social,
+affiliation or accreditation claims. The footer introduces no scripts or
+new external dependency.
 
 The home and section index pages are the unique canonical portal pages.
 Article detail at `/news/:slug` is rendered in full from the published news

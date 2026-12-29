@@ -4,7 +4,7 @@
 
 The identity-only stage is separate. Existing donation, provider status,
 webhook, reconciliation, fundraiser, withdrawal, account-history and receipt
-routes remain fail-closed. This PR does not implement a network client,
+routes remain fail-closed. This PR does not implement a live network client,
 authorize a live payment, execute a database migration, change any merchant
 settings, inspect historical records, change archival data or activate
 a checkout. Its disconnected pure validators and synthetic tests define
@@ -64,7 +64,9 @@ any required field, stop and obtain provider documentation/approved alternative
 merchant evidence; do not loosen validation to manufacture a successful status.
 No raw response, QR, user contact, secret or payment ID should be logged.
 
-## New private ledger (design only; no executable migration in this PR)
+## New private ledger (manual-review SQL, not deployed)
+
+The candidate migration is docs/manual-migrations/2026-12-29-donation-checkout-private-ledger.sql, not an automated migration. It defaults disabled, requires a separately verified allowed-listener package configuration and seeds no historical rows. It was executed only in isolated in-memory PGlite 0.6.4 with synthetic Supabase roles and auth users. Tests cover grants/RLS, auth.uid, idempotency, duplicate provider ID, atomic settlement/replay, two successful credits, failed outbox constraint rollback and stale revision CAS. PGlite uses one connection; true multi-session race testing against ordinary isolated PostgreSQL and production metadata/owner review remain mandatory. Reproduce by installing pinned official @electric-sql/pglite@0.6.4 with --ignore-scripts in a disposable directory, copying tests/isolated/private-checkout-ledger.mjs there, and invoking node with the absolute manual SQL path.
 
 Use an isolated Supabase schema islami_checkout_private, not exposed in
 PostgREST; deny schema usage/table privileges to public/anon/authenticated,
@@ -151,3 +153,5 @@ provider timeouts and replay/out-of-order, snapshot exact no double count,
 orphan QR handling, owner-authorized sandbox/real payment reconciliation,
 rollback and dashboard monitoring. Fundraiser, commission, withdrawal, and
 old account-history remain separately closed and require separate design.
+
+The disconnected dependency-injected adapter in lib/payments/donation-checkout-adapter.mjs has executable mock tests: send no second generate on ambiguous result, store evidence before webhook acknowledgement, and do not settle unmatched events. The future real Supabase wrapper must map the reservation result only after successful authenticated RPC comparison, using the server-verified request terms and returned order ID/state; never synthesize a successful reservation if RPC fails.

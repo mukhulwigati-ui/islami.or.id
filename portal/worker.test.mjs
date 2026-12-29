@@ -1,0 +1,144 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleRequest, renderPortableText, PORTAL_ORIGIN, MAIN_ORIGIN } from "./worker.mjs";
+
+const example = {
+  slug:"artikel-uji",title:"Judul <b>publik</b>",publishedAt:"2025-01-02T01:00:00Z",category:"artikel",
+  excerpt:"Isi singkat & berguna",imageUrl:"https://cdn.sanity.io/images/xqggeww8/production/abcd-1200x630.jpg?bad=danger",
+  alt:"Sajadah & ponsel",caption:"Ilustrasi AI",
+  content:[
+    {_type:"block",style:"h1",children:[{_type:"span",text:"Judul bagian"}]},
+    {_type:"block",style:"normal",children:[{_type:"span",text:"<script>alert(1)</script>",marks:["bad"]},{_type:"span",text:"Sumber resmi",marks:["safe","strong"]}],markDefs:[{_type:"link",_key:"bad",href:"javascript:alert(1)"},{_type:"link",_key:"safe",href:"https://sihat.kemenag.go.id/jadwal-salat"}]},
+    {_type:"block",listItem:"bullet",children:[{_type:"span",text:"satu"}]},
+    {_type:"block",listItem:"bullet",children:[{_type:"span",text:"dua"}]},
+  ],
+};
+const req=(path,init)=>new Request(PORTAL_ORIGIN+path,init);
+function stub(result, seen=[]) {
+  return async (raw, init) => {
+    const url=new URL(raw);
+    assert.equal(url.origin, "https://xqggeww8.apicdn.sanity.io");
+    assert.equal(url.pathname,"/v2026-09-19/data/query/production");
+    assert.equal(url.searchParams.get("perspective"),"published");
+    assert.equal(init.method,"GET");
+    assert.equal(init.redirect,"error");
+    const headers=new Headers(init.headers);
+    assert.ok(!headers.has("authorization")&&!headers.has("cookie"));
+    const groq=url.searchParams.get("query");
+    assert.ok(groq.includes('_type == "news"'));
+    assert.ok(!groq.includes("donationTransaction") && !groq.includes("donor") && !groq.includes('program->'));
+    seen.push(url);
+    return Response.json({result});
+  };
+}
+
+test("portal home lists real published editorial entries, no credentials or incoming cookies",async()=>{
+  const seen=[];
+  const resp=await handleRequest(req("/",{headers:{Cookie:"fake=secret",Authorization:"Bearer ignored"}}),stub([example],seen));
+  const body=await resp.text();
+  assert.equal(resp.status,200);
+  assert.equal(seen.length,1);
+  assert.match(body,/rel="canonical" href="https:\/\/berita.islami.or.id\//);
+  assert.match(body,/href="\/news\/artikel-uji"/);
+  assert.match(body,/Judul &lt;b&gt;publik&lt;\/b&gt;/);
+  assert.doesNotMatch(body,/bad=danger/);
+  assert.match(body,/src="https:\/\/cdn.sanity.io\/images\/xqggeww8\/production\/abcd-1200x630.jpg/);
+  assert.equal(resp.headers.get("set-cookie"),null);
+  assert.equal(resp.headers.get("access-control-allow-origin"),null);
+  assert.match(resp.headers.get("content-security-policy"),/script-src 'none'/);
+});
+test("existing article links remain canonical to www; detail is safe and readable",async()=>{
+  const seen=[];
+  const resp=await handleRequest(req("/news/artikel-uji"),stub(example,seen));
+  const body=await resp.text();
+  assert.equal(resp.status,200);
+  assert.equal(seen[0].searchParams.get("$slug"),'"artikel-uji"');
+  assert.match(body,new RegExp('rel="canonical" href="'+MAIN_ORIGIN+'/news/artikel-uji"'));
+  assert.match(body,/Ilustrasi AI/);
+  assert.match(body,/https:\/\/sihat.kemenag.go.id\/jadwal-salat/);
+  assert.match(body,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.doesNotMatch(body,/javascript:|<script>/);
+  assert.match(body,/<ul><li>satu<\/li><li>dua<\/li><\/ul>/);
+  assert.equal((body.match(/<h1>/g)||[]).length,1);
+});
+test("Laporan Umum is an honest empty state, not a donor or transaction feed",async()=>{
+  const seen=[];
+  const resp=await handleRequest(req("/laporan"),stub([],seen));
+  assert.equal(resp.status,200);
+  assert.equal(seen[0].searchParams.get("$category"),'"laporan"');
+  const body=await resp.text();
+  assert.match(body,/Belum ada laporan umum/);
+  assert.match(body,/name="robots" content="noindex,follow"/);
+});
+test("raw reports, unknown categories and future entries are never presented as editorial news",async()=>{
+  const resp=await handleRequest(req("/laporan"),stub([{...example,category:"artikel"},{...example,category:"laporan",publishedAt:"2099-01-01T00:00:00Z"}]));
+  const body=await resp.text();
+  assert.equal(resp.status,200);
+  assert.match(body,/Belum ada laporan umum/);
+  assert.doesNotMatch(body,/artikel-uji/);
+});
+test("schema-safe reports become public only via explicit published news category",async()=>{
+  const resp=await handleRequest(req("/laporan"),stub([{...example,category:"laporan"}]));
+  assert.equal(resp.status,200);
+  const body=await resp.text();
+  assert.match(body,/artikel-uji/);
+  assert.doesNotMatch(body,/Belum ada laporan umum/);
+  assert.match(body,/name="robots" content="index,follow/);
+});
+test("sitemap lists unique self-canonical populated pages; no duplicate www detail URL",async()=>{
+  const resp=await handleRequest(req("/sitemap.xml"),stub({berita:3,artikel:2,laporan:0}));
+  assert.equal(resp.status,200);
+  assert.match(resp.headers.get("content-type"),/xml/);
+  const xml=await resp.text();
+  assert.match(xml,/berita.islami.or.id\/artikel/);
+  assert.match(xml,/berita.islami.or.id\/berita/);
+  assert.doesNotMatch(xml,/www.islami|\/news\/|\/laporan/);
+  const robots=await (await handleRequest(req("/robots.txt"),stub([]))).text();
+  assert.match(robots,/Sitemap: https:\/\/berita.islami.or.id\/sitemap.xml/);
+});
+test("private routes, invalid slug and non-read methods never touch upstream",async()=>{
+  const reject=async()=>{throw new Error("Unexpected upstream")};
+  for(const path of ["/api/campaign/x","/api/news","/auth/callback","/login","/studio","/akun","/donasi-saya","/payment","/checkout","/campaign/a","/news/a%2Fb","/news","/random","/constructor"]) {
+    assert.equal((await handleRequest(req(path),reject)).status,404,path);
+  }
+  // The WHATWG URL parser normalizes encoded dot segments before dispatch;
+  // navigating to the resulting root may only access the public editorial list.
+  const normalized=req("/news/%2e%2e");
+  assert.equal(new URL(normalized.url).pathname,"/");
+  assert.equal((await handleRequest(normalized,stub([example]))).status,200);
+  const bad=await handleRequest(req("/",{method:"POST"}),reject);
+  assert.equal(bad.status,405);
+  assert.equal(bad.headers.get("allow"),"GET, HEAD");
+  for(const origin of ["https://www.islami.or.id","https://berita.islami.or.id.evil.example","http://berita.islami.or.id","https://unrelated.example"]) {
+    assert.equal((await handleRequest(new Request(origin+"/"),reject)).status,421);
+  }
+});
+test("HEAD never returns a body; outage is 503 and missing content is a real 404",async()=>{
+  const head=await handleRequest(req("/",{method:"HEAD"}),stub([example]));
+  assert.equal(head.status,200);
+  assert.equal(await head.text(),"");
+  const missing=await handleRequest(req("/news/artikel-uji"),stub(null));
+  assert.equal(missing.status,404);
+  const unavailable=await handleRequest(req("/"),async()=>new Response("error",{status:503}));
+  assert.equal(unavailable.status,503);
+  assert.equal(unavailable.headers.get("cache-control"),"no-store");
+  assert.equal(unavailable.headers.get("retry-after"),"120");
+});
+test("pagination is bounded and escapes query parameters; missing pages do not soft-404",async()=>{
+  const seen=[];
+  const resp=await handleRequest(req("/artikel?page=2"),stub([example],seen));
+  assert.equal(resp.status,200);
+  assert.match(seen[0].searchParams.get("query"),/\[18\.\.\.37\]/);
+  assert.match(await resp.text(),/canonical" href="https:\/\/berita.islami.or.id\/artikel\?page=2"/);
+  for (const path of ["/artikel?page=1&page=2","/artikel?page=-1","/artikel?page=999","/artikel?page=%3Cscript%3E","/artikel?page=2"]) {
+    assert.equal((await handleRequest(req(path),stub([]))).status,404,path);
+  }
+});
+test("unsafe image origins and editor-injected tags are rejected/escaped",async()=>{
+  for(const imageUrl of ["javascript:alert(1)","https://evil.example/image.jpg","https://cdn.sanity.io/images/other-project/production/foo.jpg"]) {
+    const body=await (await handleRequest(req("/news/artikel-uji"),stub({...example,imageUrl}))).text();
+    assert.ok(body.includes(MAIN_ORIGIN+"/opengraph-image.jpg"));
+    assert.doesNotMatch(body,/javascript:|evil.example|other-project/);
+  }
+  assert.equal(renderPortableText([{_type:"html",children:[{_type:"span",text:"<img onerror=alert(1)>"}]}]),"");
+});

@@ -12,11 +12,12 @@ const SECTIONS = Object.freeze({
 });
 const SELECTOR = '_type == "news" && !(_id in path("drafts.**")) && !(_id in path("versions.**")) && defined(slug.current) && defined(title) && defined(publishedAt) && dateTime(publishedAt) <= dateTime(now()) && category->slug.current in ["berita", "artikel", "laporan"]';
 const SUMMARY = String.raw`"slug":slug.current,title,publishedAt,"category":category->slug.current,"imageUrl":image.asset->url,"alt":image.alt,"caption":image.caption,"excerpt":coalesce(excerpt,array::join(content[0].children[].text,""))`;
-const DETAIL = String.raw`${SUMMARY},content[]{_type,_key,style,listItem,level,children[]{_type,text,marks},markDefs[]{_type,_key,href}}`;
+const DETAIL = String.raw`${SUMMARY},"editorialExcerpt":excerpt,content[]{_type,_key,style,listItem,level,children[]{_type,text,marks},markDefs[]{_type,_key,href}}`;
 const FALLBACK_IMAGE = MAIN_ORIGIN + "/opengraph-image.jpg";
 // Existing, official owner-supplied logo. The main site's optimizer delivers
 // the same unmodified artwork in a small 640px WebP on supporting browsers.
 const OFFICIAL_LOGO = MAIN_ORIGIN + "/images/logo-islami.png";
+const PUBLICATION_ICON = MAIN_ORIGIN + "/images/icon-192x192.png";
 const OPTIMIZED_LOGO = MAIN_ORIGIN + "/_next/image?url=%2Fimages%2Flogo-islami.png&w=640&q=75";
 const NAV = [["/", "Beranda"], ["/berita", "Berita"], ["/artikel", "Artikel"], ["/laporan", "Laporan Umum"]];
 const HEADERS = {
@@ -41,6 +42,12 @@ export function safeSlug(value) {
 function textDate(value) {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone:"Asia/Jakarta" }) : "";
+}
+function publicationDate(value) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const time = date.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:"Asia/Jakarta"}).replace(".",":");
+  return textDate(value) + ", " + time + " WIB";
 }
 function relativeDate(value) {
   const age = Date.now() - Date.parse(value);
@@ -92,7 +99,7 @@ function categoryPath(category) {
 function normalise(item) {
   const slug = safeSlug(item?.slug), title = safeText(item?.title, 200), publishedAt = isoDate(item?.publishedAt);
   if (!slug || !title || !publishedAt || Date.parse(publishedAt) > Date.now() || !["artikel","berita","laporan"].includes(item.category)) return null;
-  return {slug, title, publishedAt, category: item.category, excerpt: safeText(item.excerpt, 350), imageUrl: safeImage(item.imageUrl), alt: safeText(item.alt, 220) || title, caption: safeText(item.caption, 280), content: Array.isArray(item.content) ? item.content.slice(0, 250) : []};
+  return {slug, title, publishedAt, category: item.category, excerpt: safeText(item.excerpt, 350), excerptTruncated: typeof item.excerpt === "string" && item.excerpt.trim().length > 350, editorialExcerpt: safeText(item.editorialExcerpt, 350), editorialExcerptTruncated: typeof item.editorialExcerpt === "string" && item.editorialExcerpt.trim().length > 350, imageUrl: safeImage(item.imageUrl), alt: safeText(item.alt, 220) || title, caption: safeText(item.caption, 280), content: Array.isArray(item.content) ? item.content.slice(0, 250) : []};
 }
 
 export function renderPortableText(blocks) {
@@ -178,7 +185,15 @@ const CSS = `
   .side-list{min-width:0}.side-list h2{font-size:.95rem;font-weight:750;color:#555;text-transform:uppercase;margin:0 0 .25rem;padding:0 0 .55rem;border-bottom:2px solid var(--brand)}.side-list ul{margin:0;padding:0;list-style:none}.side-list li{border-bottom:1px solid var(--border)}.side-list a{display:grid;grid-template-columns:28px minmax(0,1fr);gap:.6rem;padding:.75rem 0;text-decoration:none;color:var(--ink)}.side-list a:hover .side-title{color:var(--brand)}.side-index{color:#a67a37;font-size:1.6rem;line-height:1;font-weight:750}.side-title{display:block;font-size:1rem;font-weight:650;line-height:1.35;margin:.15rem 0 .25rem;overflow-wrap:anywhere}
   .section-title{margin:0 0 1.15rem;font-size:1.22rem;font-weight:750;letter-spacing:-.01em;border-left:4px solid var(--brand);padding-left:.65rem;line-height:1.25}
   .grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:1.05rem;row-gap:1.55rem}.card{min-width:0;background:#fff;border:0;box-shadow:none;overflow:visible}.card a{display:block;height:100%;text-decoration:none;color:inherit}.card a:hover h3{color:var(--brand)}.photo{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;background:#eee;border-radius:8px}.card-body{padding:.6rem 0 0}.tag{font-size:.72rem;font-weight:750;letter-spacing:.035em;color:var(--brand);text-transform:uppercase}.card h3{font-size:1.18rem;line-height:1.34;font-weight:650;margin:.32rem 0 .4rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.date{display:inline-block;font-size:.79rem;color:var(--muted);line-height:1.4}.card .date{display:block}.empty{background:#fafafa;border:1px solid var(--border);border-radius:8px;padding:1.5rem}.empty h2{font-size:1.1rem;margin:0 0 .25rem}.empty p{margin:.5rem 0;color:var(--muted)}.pager{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-top:1.5rem}.pager a{background:white;padding:.5rem .8rem;border-radius:8px;border:1px solid var(--border)}.pager span{font-size:.86rem;color:var(--muted)}
-  .detail{max-width:780px;margin:auto;background:white;overflow-wrap:anywhere}.crumbs{font-size:.84rem;color:var(--muted);margin-bottom:1rem}.detail h1{font-size:clamp(1.7rem,5vw,2.55rem);line-height:1.2;letter-spacing:-.025em;margin:.6rem 0;color:var(--ink)}.meta{color:var(--muted);font-size:.87rem}.detail figure{margin:1.35rem 0}.detail figcaption{font-size:.8rem;color:var(--muted);text-align:center;margin-top:.35rem}.prose{color:#4a4a4a;line-height:1.75}.prose h2{margin-top:1.6rem;font-size:1.35rem;line-height:1.3}.prose h3{font-size:1.13rem;line-height:1.35}.prose blockquote{border-left:3px solid var(--brand);padding:.35rem 1rem;margin-left:0;background:#f5f5f5}.prose li{margin:.38rem 0}.source{border-top:1px solid var(--border);margin-top:2rem;padding-top:1rem;font-size:.88rem;color:var(--muted)}
+  .article-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem;align-items:start;padding-top:.15rem}.detail{min-width:0;max-width:780px;background:#fff;overflow-wrap:anywhere}.article-grid.single .detail{width:min(100%,780px);margin-inline:auto}.crumbs{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.83rem;color:var(--muted);margin:0 0 1rem}.crumbs a{color:var(--muted);text-decoration:none}.crumbs a:hover{color:var(--brand)}.crumb-divider{color:#98703e}
+  .article-heading{margin:0 0 1.5rem}.detail h1{font-size:clamp(1.75rem,3.7vw,2.35rem);line-height:1.22;font-weight:750;letter-spacing:-.025em;margin:.35rem 0 .75rem;color:#343434}.article-dek{font-size:clamp(.98rem,2vw,1.04rem);font-weight:400;line-height:1.55;color:#636363;margin:0 0 1.1rem}.dek-label{font-size:.78rem;font-weight:700;color:#666;text-transform:uppercase;letter-spacing:.025em}
+  .article-context{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:1rem;padding:.85rem 0 .9rem;border-bottom:1px solid var(--border);border-top:1px solid var(--border)}.article-meta{display:flex;align-items:center;gap:.6rem;line-height:1.45;color:#555;min-width:0}.publication-mark{display:block;width:35px;height:35px;object-fit:cover;border-radius:50%;background:#f1f5f7;flex-shrink:0}.publication-name{font-weight:700;color:#424242;font-size:.87rem;margin:0}.article-date{display:block;color:#676767;font-size:.78rem}
+  .article-share{display:flex;align-items:center;flex-wrap:wrap;gap:.38rem;min-width:0}.share-label{font-size:.79rem;color:#666;font-weight:700;margin-right:.2rem}.share-link,.share-copy summary{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:.42rem .66rem;border:1px solid #cfcfcf;border-radius:999px;color:#444;background:#fff;font-size:.76rem;font-weight:650;text-decoration:none;cursor:pointer;white-space:nowrap;line-height:1.2}.share-link:hover,.share-copy summary:hover{border-color:var(--brand);color:var(--brand)}.share-copy{position:relative}.share-copy summary{list-style:none}.share-copy summary::-webkit-details-marker{display:none}.share-copy[open]{flex-basis:100%;min-width:0}.copy-box{margin-top:.4rem;padding:.65rem;border:1px solid var(--border);border-radius:6px;background:#fafafa;font-size:.78rem;color:var(--muted);width:min(100%,355px)}.copy-box p{margin:0 0 .3rem}.copy-box input{display:block;width:100%;min-width:0;font:inherit;color:#444;padding:.45rem;border:1px solid #c8c8c8;border-radius:4px;background:#fff}
+  .detail figure{margin:1.3rem 0 1.55rem;position:relative}.detail figure .photo{border-radius:8px;aspect-ratio:auto;object-fit:contain;height:auto;width:100%}.detail figure a.figure-link{display:block;position:relative;color:#fff;text-decoration:none}.figure-open{position:absolute;bottom:10px;right:10px;background:#000b;color:#fff;font-size:.77rem;font-weight:650;padding:.35rem .55rem;border-radius:4px}.detail figcaption{font-size:.82rem;color:#666;line-height:1.5;background:#f6f6f6;padding:.58rem .72rem;margin:0;border-radius:0 0 6px 6px}
+  .prose{color:#4a4a4a;font-size:clamp(1rem,2vw,1.12rem);line-height:1.83;overflow-wrap:anywhere}.prose p{margin:0 0 1.15rem}.prose h2{margin:1.65rem 0 .65rem;font-size:1.32rem;line-height:1.38;color:#404040;letter-spacing:-.01em}.prose h3{margin:1.35rem 0 .5rem;font-size:1.14rem;line-height:1.4;color:#404040}.prose blockquote{border-left:3px solid var(--brand);padding:.5rem 1rem;margin:1.1rem 0;background:#f5f5f5}.prose ul,.prose ol{margin:.3rem 0 1.15rem;padding-left:1.45rem}.prose li{margin:.4rem 0}.prose a{color:var(--brand);font-weight:500}.source{border-top:1px solid var(--border);margin-top:2rem;padding-top:1rem;font-size:.86rem;color:var(--muted)}
+  .article-related{border-block:1px solid var(--border);padding:1rem 0;margin-top:1.4rem}.article-related h2{font-size:1.03rem;color:#444;margin:0 0 .65rem;font-weight:720;border-left:3px solid var(--brand);padding-left:.55rem}.article-related ul{margin:0;padding-left:1.2rem}.article-related li{padding:.3rem 0;line-height:1.45;font-size:.96rem}
+  .article-sidebar{min-width:0;border-top:1px solid var(--border);padding-top:1.25rem}.sidebar-section{margin-bottom:1.45rem}.sidebar-title{font-size:1rem;color:#4a4a4a;font-weight:750;text-transform:uppercase;padding:0 0 .65rem;margin:0;border-bottom:3px solid var(--brand)}.sidebar-list{margin:0;padding:0;list-style:none}.sidebar-list li{border-bottom:1px solid var(--border)}.sidebar-list a{display:grid;grid-template-columns:86px minmax(0,1fr);gap:.75rem;padding:.8rem 0;color:#484848;text-decoration:none;align-items:start}.sidebar-list a:hover .sidebar-headline{color:var(--brand)}.sidebar-thumb{width:86px;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#eee}.sidebar-copy{min-width:0}.sidebar-headline{font-size:.95rem;line-height:1.35;font-weight:650;display:block;margin:.15rem 0 .34rem;overflow-wrap:anywhere}.sidebar-list .date{font-size:.74rem}.sidebar-more{display:inline-block;margin-top:.7rem;font-size:.82rem;font-weight:650}
+  @media(min-width:800px){.article-grid:not(.single){grid-template-columns:minmax(0,2.15fr) minmax(250px,1fr);gap:2rem}.article-sidebar{border-top:0;padding-top:0}.sidebar-list a{grid-template-columns:90px minmax(0,1fr)}.sidebar-thumb{width:90px}}
   footer{border-top:1px solid var(--border);background:#fafafa;padding:1.25rem 0 2rem;color:var(--muted);font-size:.85rem}.foot-links{display:flex;flex-wrap:wrap;gap:.9rem;margin:.65rem 0}.foot-links a{font-weight:650}
   @media(min-width:560px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:800px){.mast{grid-template-columns:210px minmax(0,1fr) auto;gap:1.5rem;padding:1.3rem 0}.brand picture{width:210px}.search{grid-column:2;grid-row:1}.main-site{grid-column:3}.spotlight{grid-template-columns:minmax(0,2.2fr) minmax(240px,1fr);gap:1.6rem}.nav{gap:1.9rem}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1000px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 `;
@@ -206,6 +221,64 @@ function spotlight(items) {
 }
 function hero(title, description) {
   return '<section class="hero"><p class="eyebrow">Redaksi ISLAMI</p><h1>' + e(title) + "</h1><p>" + e(description) + "</p></section>";
+}
+function articleShare(item, canonical) {
+  const u = encodeURIComponent(canonical);
+  const title = encodeURIComponent(item.title);
+  const links = [
+    ["WhatsApp", "https://wa.me/?text=" + encodeURIComponent(item.title + " " + canonical)],
+    ["Facebook", "https://www.facebook.com/sharer/sharer.php?u=" + u],
+    ["X", "https://twitter.com/intent/tweet?text=" + title + "&url=" + u],
+    ["Telegram", "https://t.me/share/url?url=" + u + "&text=" + title],
+  ];
+  return '<nav class="article-share" aria-label="Bagikan artikel"><span class="share-label">Bagikan</span>' +
+    links.map(([label,url]) => '<a class="share-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="' + e(url) + '" aria-label="Bagikan melalui ' + e(label) + '">' + e(label) + '</a>').join("") +
+    '<details class="share-copy"><summary>Tautan</summary><div class="copy-box"><p>Pilih dan salin tautan berikut.</p><label class="sr-only" for="share-url">Tautan artikel</label><input id="share-url" readonly value="' + e(canonical) + '"></div></details></nav>';
+}
+function sidebarList(title, items, href, linkText) {
+  if (!items.length) return "";
+  const list = items.map(item => '<li><a href="/news/' + encodeURIComponent(item.slug) + '"><img class="sidebar-thumb" src="' + e(item.imageUrl === FALLBACK_IMAGE ? FALLBACK_IMAGE : safeImage(item.imageUrl,320)) + '" alt="' + e(item.alt) + '" width="90" height="51" loading="lazy"><span class="sidebar-copy"><span class="tag">' + e(categoryLabel(item.category)) + '</span><span class="sidebar-headline">' + e(item.title) + '</span>' + dateMarkup(item.publishedAt) + '</span></a></li>').join("");
+  return '<section class="sidebar-section"><h2 class="sidebar-title">' + e(title) + '</h2><ul class="sidebar-list">' + list + '</ul><a class="sidebar-more" href="' + e(href) + '">' + e(linkText) + ' →</a></section>';
+}
+async function articleSuggestions(item, fetcher) {
+  // Separate optional, fixed read-only query: if this fails the main article
+  // remains available. Both lists use the full published-only news selector.
+  try {
+    const others = SELECTOR + " && slug.current != $slug";
+    const raw = await sanity('{"related":*[' + others + ' && category->slug.current == $category]|order(publishedAt desc,_id asc)[0...4]{' + SUMMARY + '},"recent":*[' + others + ']|order(publishedAt desc,_id asc)[0...8]{' + SUMMARY + '}}',{slug:item.slug,category:item.category},fetcher);
+    const used = new Set([item.slug]);
+    const take = (list,max,predicate) => {
+      if (!Array.isArray(list)) return [];
+      const result = [];
+      for (const candidate of list) {
+        const post = normalise(candidate);
+        if (!post || used.has(post.slug) || !predicate(post)) continue;
+        result.push(post);
+        used.add(post.slug);
+        if (result.length >= max) break;
+      }
+      return result;
+    };
+    const related = take(raw?.related,4,post=>post.category === item.category);
+    const recent = take(raw?.recent,4,()=>true);
+    return {related,recent};
+  } catch { return {related:[],recent:[]}; }
+}
+function detailBody(item,canonical,related,recent) {
+  const category = categoryLabel(item.category);
+  const categoryUrl = categoryPath(item.category);
+  const dek = item.editorialExcerpt || item.excerpt;
+  const trimmed = item.editorialExcerpt ? item.editorialExcerptTruncated : item.excerptTruncated;
+  const lead = dek ? '<p class="article-dek">' + (item.editorialExcerpt ? '' : '<span class="dek-label">Cuplikan:</span> ') + e(dek) + (trimmed ? '…' : '') + '</p>' : '';
+  const image = '<img class="photo" src="' + e(item.imageUrl) + '" alt="' + e(item.alt) + '" width="900" height="506" fetchpriority="high">';
+  const figure = '<figure>' + (item.imageUrl === FALLBACK_IMAGE ? image : '<a class="figure-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="' + e(safeImage(item.imageUrl,1600)) + '" aria-label="Perbesar gambar artikel"><span class="sr-only">Gambar artikel. </span>' + image + '<span class="figure-open" aria-hidden="true">Perbesar ↗</span></a>') +
+    (item.caption ? '<figcaption>' + e(item.caption) + '</figcaption>' : '') + '</figure>';
+  const recommendation = related.length ? '<section class="article-related" aria-label="Baca juga"><h2>Baca juga</h2><ul>' + related.slice(0,2).map(post=>'<li><a href="/news/' + encodeURIComponent(post.slug) + '">' + e(post.title) + '</a></li>').join("") + '</ul></section>' : '';
+  const article = '<article class="detail" aria-labelledby="article-title"><nav class="crumbs" aria-label="Jejak navigasi"><a href="/">Beranda</a><span class="crumb-divider" aria-hidden="true">›</span><a href="' + categoryUrl + '">' + e(category) + '</a><span class="crumb-divider" aria-hidden="true">›</span><span aria-current="page">Detail</span></nav><section class="article-heading"><h1 id="article-title">' + e(item.title) + '</h1>' + lead +
+    '<div class="article-context"><div class="article-meta"><img class="publication-mark" src="' + e(PUBLICATION_ICON) + '" alt="" width="35" height="35"><div><p class="publication-name">Publikasi ISLAMI</p><time class="article-date" datetime="' + e(item.publishedAt) + '">Diterbitkan ' + e(publicationDate(item.publishedAt)) + '</time></div></div>' + articleShare(item,canonical) + '</div></section>' +
+    figure + '<div class="prose">' + renderPortableText(item.content) + '</div>' + recommendation + '<p class="source">Artikel ini juga tersedia di <a href="' + e(canonical) + '">situs utama islami.or.id</a>.</p></article>';
+  const sidebar = sidebarList("Publikasi terkait",related,categoryUrl,"Lihat " + category) + sidebarList("Publikasi terbaru",recent,"/","Lihat publikasi terbaru");
+  return '<div class="article-grid' + (sidebar ? '' : ' single') + '">' + article + (sidebar ? '<aside class="article-sidebar" aria-label="Bacaan lainnya">' + sidebar + '</aside>' : '') + '</div>';
 }
 function response(body, { method = "GET", status = 200, contentType = "text/html; charset=utf-8", cache = "public, max-age=60, s-maxage=120", extra = {} } = {}) {
   return new Response(method === "HEAD" ? null : body, { status, headers: { ...HEADERS, "Content-Type": contentType, "Cache-Control": cache, ...extra } });
@@ -252,7 +325,8 @@ export async function handleRequest(request, fetcher = fetch) {
       if (!item || item.slug !== detailMatch[1]) return errorPage(404, method);
       const canonical = MAIN_ORIGIN + "/news/" + encodeURIComponent(item.slug);
       const desc = item.excerpt || "Baca " + item.title + " dari redaksi islami.or.id.";
-      const body = '<article class="detail"><div class="crumbs"><a href="/">Beranda</a> / <a href="' + categoryPath(item.category) + '">' + e(categoryLabel(item.category)) + '</a></div><p class="tag">' + e(categoryLabel(item.category)) + '</p><h1>' + e(item.title) + '</h1><p class="meta">Redaksi ISLAMI · <time datetime="' + e(item.publishedAt) + '">' + e(textDate(item.publishedAt)) + '</time></p><figure><img class="photo" src="' + e(item.imageUrl) + '" alt="' + e(item.alt) + '" width="900" height="506">' + (item.caption ? "<figcaption>" + e(item.caption) + "</figcaption>" : "") + '</figure><div class="prose">' + renderPortableText(item.content) + '</div><p class="source">Artikel ini juga tersedia di <a href="' + e(canonical) + '">situs utama islami.or.id</a>.</p></article>';
+      const {related,recent} = await articleSuggestions(item,fetcher);
+      const body = detailBody(item,canonical,related,recent);
       return response(page({title:item.title,description:desc,canonical,active:categoryPath(item.category),body,image:item.imageUrl,article:true}),{method});
     }
     const rawPage = url.searchParams.get("page");

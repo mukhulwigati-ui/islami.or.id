@@ -36,7 +36,15 @@ user credentials are involved.
 
 The home and section index pages are the unique canonical portal pages.
 Article detail at `/news/:slug` is rendered in full from the published news
-document, with canonical and Open Graph URL pointing to the unchanged existing
+document with a responsive reading column, genuine WIB publication time,
+actual editorial excerpt (or visibly labeled opening-content snippet),
+official publication identity, image/caption, and an optional public-only
+sidebar of same-category and recent other news. The related query is optional
+and fail-soft; its absence does not interrupt a published article. Native
+sharing links send only the public canonical article title/link when a reader
+chooses to use them. A readonly copyable URL field works without scripts.
+No fabricated author, rankings, comments, external assets or third-party
+tracking is introduced. The canonical and Open Graph URL point to the unchanged existing
 `https://www.islami.or.id/news/:slug` to preserve existing indexing and social
 links; the portal sitemap contains only populated, self-canonical sections and
 homepage. Embedded non-block content is not executed; a link to the original

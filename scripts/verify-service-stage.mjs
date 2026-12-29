@@ -34,6 +34,7 @@ const identityPaths = [
   "components/IdentitySignOut.tsx", "components/RestrictedServicePage.tsx",
   "components/Hero.tsx", "components/CampaignDetailClient.tsx", "components/NotificationDropdown.tsx",
   "app/api/programs/route.ts", "app/api/campaign/[slug]/route.ts", "app/page.tsx",
+  "app/program/page.tsx", "components/Campaign.tsx", "lib/public-donation-summary.mjs",
   ...sensitiveRoutes, ...restrictedPages,
 ];
 const root = execFileSync("git", ["rev-parse","--show-toplevel"], {encoding:"utf8"}).trim();

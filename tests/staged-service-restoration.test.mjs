@@ -7,7 +7,7 @@ test("public donor views are aggregate-only and do not activate financial action
   for (const s of [home, programs, campaign]) assert.doesNotMatch(s,/donorName/);
   assert.match(programs,/totalDonorsCount = combinedDonors.length/);
   assert.doesNotMatch(programs,/donors: combinedDonors/);
-  assert.match(campaign,/"donorsCount": count\(/);
+  assert.match(campaign,/"donorsCount": select\(/);
   const details = src("components/CampaignDetailClient.tsx");
   assert.match(details,/DONATION_CLIENT_AVAILABLE = false/);
   assert.match(details,/if \(!DONATION_CLIENT_AVAILABLE\) return;/);

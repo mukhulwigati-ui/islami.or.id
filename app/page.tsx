@@ -6,6 +6,8 @@ import { Calculator, CircleHelp, HeartHandshake, Newspaper } from "lucide-react"
 import type { Metadata } from "next";
 import { createClient } from "@sanity/client";
 
+import { PUBLIC_SUMMARY_PROJECTION, PUBLIC_SUMMARY_REQUIRED, PUBLIC_TRANSACTION_FILTER, resolvePublicDonationSummary } from "@/lib/public-donation-summary.mjs";
+
 import Hero, {
   type HeroBanner,
 } from "@/components/Hero";
@@ -188,6 +190,8 @@ interface SanityProgram {
   daysLeft?: number;
 
   donors?: ProgramDonor[];
+  publicDonationSummary?: unknown;
+  publicSummaryRequired?: boolean;
 }
 
 interface SuccessTransaction {
@@ -245,9 +249,9 @@ interface HomeProgram {
 
   image: string;
 
-  collectedAmount: number;
+  collectedAmount: number | undefined;
 
-  collectedRaw: number;
+  collectedRaw: number | undefined;
 
   collected: string;
 
@@ -257,7 +261,8 @@ interface HomeProgram {
 
   daysLeft: number;
 
-  donorsCount: number;
+  donorsCount: number | undefined;
+  summaryUnavailable?: boolean;
 }
 
 // ============================================================================
@@ -429,10 +434,8 @@ const HOME_QUERY = `
 
       daysLeft,
 
-      donors[] {
-        orderId,
-        transactionId
-      }
+      ${PUBLIC_SUMMARY_PROJECTION},
+      "donors": select(${PUBLIC_SUMMARY_REQUIRED} => [], donors[]{orderId, transactionId})
   },
 
   "unggulan": *[
@@ -472,10 +475,8 @@ const HOME_QUERY = `
 
       daysLeft,
 
-      donors[] {
-        orderId,
-        transactionId
-      }
+      ${PUBLIC_SUMMARY_PROJECTION},
+      "donors": select(${PUBLIC_SUMMARY_REQUIRED} => [], donors[]{orderId, transactionId})
   },
 
   "pilihan": *[
@@ -518,15 +519,14 @@ const HOME_QUERY = `
 
       daysLeft,
 
-      donors[] {
-        orderId,
-        transactionId
-      }
+      ${PUBLIC_SUMMARY_PROJECTION},
+      "donors": select(${PUBLIC_SUMMARY_REQUIRED} => [], donors[]{orderId, transactionId})
   },
 
-  "transactions": *[
+  "transactions": select(${PUBLIC_SUMMARY_REQUIRED} => [], *[
     _type ==
       "donationTransaction" &&
+    ${PUBLIC_TRANSACTION_FILTER} &&
     status ==
       "success"
   ]
@@ -560,7 +560,7 @@ const HOME_QUERY = `
 
       "programTitle":
         programName->title
-  }
+  })
 }
 `;
 
@@ -809,6 +809,10 @@ function formatPrograms(
         ) ||
         50_000_000;
 
+      const summary = resolvePublicDonationSummary(program.publicDonationSummary, program.slug, program.publicSummaryRequired, {
+        collectedAmount: finalCollectedAmount, donorsCount: combinedDonors.length, targetAmount,
+      });
+
       // ======================================================================
       // OUTPUT
       // ======================================================================
@@ -841,22 +845,17 @@ function formatPrograms(
           "",
 
         collectedAmount:
-          finalCollectedAmount,
+          summary?.collectedAmount,
 
         collectedRaw:
-          finalCollectedAmount,
+          summary?.collectedAmount,
 
         collected:
-          formatRupiah(
-            finalCollectedAmount
-          ),
+          summary ? formatRupiah(summary.collectedAmount) : "Belum tersedia",
 
-        targetAmount,
+        targetAmount: summary?.targetAmount ?? targetAmount,
 
-        target:
-          formatRupiah(
-            targetAmount
-          ),
+        target: formatRupiah(summary?.targetAmount ?? targetAmount),
 
         daysLeft:
           safeNumber(
@@ -864,7 +863,8 @@ function formatPrograms(
           ),
 
         donorsCount:
-          combinedDonors.length,
+          summary?.donorsCount,
+        summaryUnavailable: !summary,
       };
     }
   );

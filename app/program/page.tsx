@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { publicMetadata, validSlug } from '@/lib/seo';
 import { createClient } from '@sanity/client';
+import { PUBLIC_SUMMARY_PROJECTION, PUBLIC_SUMMARY_REQUIRED, resolvePublicDonationSummary } from "@/lib/public-donation-summary.mjs";
 import Campaign from '@/components/Campaign';
 
 export const dynamic = 'force-dynamic';
@@ -16,7 +17,6 @@ const serverClient = createClient({
   useCdn: false,
   apiVersion: '2024-01-01',
   perspective: 'published',
-  token: process.env.SANITY_API_TOKEN,
 });
 
 async function getProgramsData() {
@@ -33,23 +33,27 @@ async function getProgramsData() {
         "collectedRaw": coalesce(collectedAmount, collected, 0),
         "targetRaw": coalesce(targetAmount, 50000000),
         "daysLeft": daysLeft,
-        "donorsCount": coalesce(donorsCount, count(donors), 0)
+        "donorsCount": select(${PUBLIC_SUMMARY_REQUIRED} => null, coalesce(donorsCount, count(donors), 0)),
+        ${PUBLIC_SUMMARY_PROJECTION}
       }`
     );
 
     if (Array.isArray(data)) {
-      return data.filter((item: any) => validSlug(item.slug)).map((item: any) => ({
+      return data.filter((item: any) => validSlug(item.slug)).map((item: any) => {
+        const summary = resolvePublicDonationSummary(item.publicDonationSummary, item.slug, item.publicSummaryRequired, {collectedAmount: item.collectedRaw, donorsCount: item.donorsCount ?? 0, targetAmount: item.targetRaw});
+        return ({
         id: item.id,
         title: item.title,
         slug: item.slug || '',
         image: item.image || '/images/banner.png',
         category: item.category || 'Kebaikan',
         sectionType: item.sectionType || 'pilihan',
-        collectedRaw: item.collectedRaw,
-        targetRaw: item.targetRaw,
+        collectedRaw: summary?.collectedAmount,
+        targetRaw: summary?.targetAmount ?? item.targetRaw,
         daysLeft: item.daysLeft || null,
-        donorsCount: item.donorsCount ?? 0,
-      }));
+        donorsCount: summary?.donorsCount,
+        summaryUnavailable: !summary,
+      }); });
     }
     return [];
   } catch (error) {

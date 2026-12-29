@@ -309,10 +309,9 @@ test("related and recent article sidebar only queries same published news select
   assert.match(sidebar,/<span class="sidebar-index" aria-hidden="true">01<\/span>/);
   assert.match(sidebar,/class="sidebar-more" href="\/artikel"/);
   assert.match(sidebar,/class="sidebar-more" href="\/"/);
-  assert.match(body,/<aside class="article-sidebar" aria-label="Bacaan lainnya" tabindex="0">/);
-  assert.match(body,/@media\(min-width:800px\) and \(min-height:420px\)\{\.article-sidebar\{position:sticky;top:1rem;max-height:calc\(100vh - 2rem\);max-height:calc\(100dvh - 2rem\)/);
-  assert.match(body,/align-self:start;align-content:start;overflow-y:auto;overflow-x:hidden/);
-
+  assert.match(body,/<aside class="article-sidebar" aria-label="Bacaan lainnya">/);
+  assert.match(body,/@media\(min-width:800px\) and \(min-height:420px\)\{\.article-sidebar\{position:sticky;top:1rem;align-self:start\}\}/);
+  assert.doesNotMatch(body,/\.article-sidebar\{[^}]*?(?:overflow-y:auto|max-height:|scrollbar-width:)/);
   assert.doesNotMatch(sidebar,/<script|onclick=|javascript:/i);
 
   assert.equal((sidebar.match(/href="\/news\/terkait-uji"/g)||[]).length,1);

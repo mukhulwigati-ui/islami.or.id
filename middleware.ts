@@ -2,9 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_ORIGIN, getIdentityConfig } from "@/lib/service-availability";
 
-function under(pathname: string, path: string) {
-  return pathname === path || pathname.startsWith(path + "/");
-}
+import { classifyRequest } from "@/lib/request-policy";
 
 function privateHeaders(response: NextResponse) {
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
@@ -15,21 +13,18 @@ function privateHeaders(response: NextResponse) {
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
-  // Legacy public editorial URLs redirect independently of sessions. Never
-  // invoke account authentication or refresh cookies on these migrated routes.
-  if (pathname === "/news" || request.nextUrl.pathname.startsWith("/news/")) {
-    return NextResponse.next();
+  const policy = classifyRequest(pathname, request.method);
+  // Public methods and routes are explicit, never dependent on credentials.
+  if (policy === "deny") {
+    return privateHeaders(NextResponse.json({
+      success: false, code: "SERVICE_TEMPORARILY_UNAVAILABLE",
+      message: "Layanan sementara belum tersedia.",
+    }, { status: 503 }));
   }
-
-  // Login/callback themselves validate the explicit identity stage.
-  if (under(pathname, "/login") || under(pathname, "/auth")) {
+  if (policy === "public") return NextResponse.next();
+  // Exact login/callback and reviewed maintenance pages cannot access accounts.
+  if (policy === "identity-entry" || policy === "maintenance-page") {
     return privateHeaders(NextResponse.next());
-  }
-
-  // Public home, campaigns, search, sitemap and info pages never need Auth.
-  // Other data/financial routes are closed at their own route entrypoints.
-  if (!under(pathname, "/akun")) {
-    return NextResponse.next();
   }
 
   const config = getIdentityConfig();
@@ -68,7 +63,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|webp|svg|gif|ico|css|js|woff2)$).*)",
-  ],
+  // Match all paths, including apparent files on protected surfaces.
+  matcher: ["/:path*"],
 };

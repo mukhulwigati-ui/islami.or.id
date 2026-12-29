@@ -91,12 +91,12 @@ test("private identity route HTTP and PWA navigations are not cached", () => {
 
 test("middleware keeps public navigation independent and refreshes only staged account identity", () => {
   const middleware = read("middleware.ts");
-  const publicReturn = middleware.indexOf('if (!under(pathname, "/akun"))');
+  const publicReturn = middleware.indexOf('if (policy === "public")');
   const stageGate = middleware.indexOf('const config = getIdentityConfig()');
   const sdk = middleware.indexOf('createServerClient(config.url');
   const verify = middleware.indexOf('supabase.auth.getUser()');
   assert.ok(publicReturn >= 0 && publicReturn < stageGate && stageGate < sdk && sdk < verify);
   assert.match(middleware,/if \(!config\) \{[\s\S]*?return privateHeaders\(NextResponse.next\(\)\);/);
-  assert.match(middleware,/under\(pathname, "\/login"\) \|\| under\(pathname, "\/auth"\)/);
+  assert.match(middleware,/policy === "identity-entry" \|\| policy === "maintenance-page"/);
   assert.doesNotMatch(middleware,/getSession\(|\.from\(|\.rpc\(|user_metadata/);
 });

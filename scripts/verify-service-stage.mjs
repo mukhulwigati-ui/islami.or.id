@@ -13,7 +13,7 @@
 import { readFileSync, existsSync, writeFileSync, unlinkSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { dirname, join } from "node:path";
-import { getIdentityConfig } from "../lib/service-availability.ts";
+import { getIdentityConfig } from "../lib/identity-config.mjs";
 
 const args = new Set(process.argv.slice(2));
 const identity = args.has("--identity");
@@ -29,7 +29,7 @@ if (identity && (process.env.ISLAMI_IDENTITY_SIGNUP_ENABLED === "true" || proces
 const sensitiveRoutes = ["donate","donation/status","payments/casaku/status","payments/casaku/webhook","payments/casaku/reconcile","fundraiser/register","fundraiser/stats","fundraiser/sync","fundraiser/withdraw","webhook/fundraiser","views"].map(x=>"app/api/"+x+"/route.ts");
 const restrictedPages = ["donasi-saya","kuitansi","pengaturan","favorit","notifikasi","referral","donation/success","donation/error","pay-qris/[orderId]"].map(x=>"app/"+x+"/page.tsx");
 const identityPaths = [
-  "middleware.ts", "lib/service-availability.ts", "app/login/page.tsx", "app/akun/page.tsx",
+  "middleware.ts", "lib/request-policy.ts", "lib/service-availability.ts", "lib/identity-config.mjs", "app/login/page.tsx", "app/akun/page.tsx",
   "app/auth/callback/route.ts", "components/IdentityOnlyLogin.tsx",
   "components/IdentitySignOut.tsx", "components/RestrictedServicePage.tsx",
   "components/Hero.tsx", "components/CampaignDetailClient.tsx", "components/NotificationDropdown.tsx",
@@ -45,6 +45,8 @@ if (prepare) {
   // those anchors inside an ephemeral adapter workspace; never compile/deploy
   // before the mandatory post-adapter restore and verification.
   const base = "de46f4058870c566134bbf6a9c6f4f316e06ae0c";
+  try { execFileSync("git", ["cat-file", "-e", base + "^{commit}"], {cwd:root,stdio:"ignore"}); }
+  catch { fail("approved legacy base missing; fetch exact base commit before prepare"); }
   const paths = [
     "middleware.ts", "app/login/page.tsx", "app/akun/page.tsx",
     "app/auth/callback/route.ts", "app/donasi-saya/page.tsx",

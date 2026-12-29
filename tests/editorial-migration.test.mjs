@@ -31,9 +31,9 @@ test("main sitemap omits migrated editorial URLs; donation and private routes re
   assert.match(sitemap,/campaigns.*Item/);
   assert.match(sitemap,/add\(\x60\/campaign\//);
   const middleware=read("middleware.ts");
-  assert.match(middleware,/pathname === "\/news" \|\| request.nextUrl.pathname.startsWith\("\/news\/"\)/);
+  assert.match(read("lib/request-policy.ts"), /"\/news"/);
   assert.match(middleware,/supabase.auth.getUser/);
-  assert.match(middleware,/if \(!under\(pathname, "\/akun"\)\) \{/);
+  assert.match(middleware,/policy === "public"/);
   assert.match(middleware,/getIdentityConfig\(\)/);
   assert.match(read("app/donasi-saya/page.tsx"),/RestrictedServicePage/);
 });

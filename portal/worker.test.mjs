@@ -142,3 +142,71 @@ test("unsafe image origins and editor-injected tags are rejected/escaped",async(
   }
   assert.equal(renderPortableText([{_type:"html",children:[{_type:"span",text:"<img onerror=alert(1)>"}]}]),"");
 });
+
+test("masthead uses official optimized ISLAMI logo, functional search and four-column latest design",async()=>{
+  const next={...example,slug:"artikel-lain",title:"Publikasi lainnya"};
+  const resp=await handleRequest(req("/"),stub([example,next]));
+  const body=await resp.text();
+  assert.equal(resp.status,200);
+  assert.match(body,/src="https:\/\/www.islami.or.id\/images\/logo-islami.png"/);
+  assert.match(body,/srcset="https:\/\/www.islami.or.id\/_next\/image\?url=%2Fimages%2Flogo-islami.png&amp;w=640&amp;q=75"/);
+  assert.doesNotMatch(body,/brand-mark|LIPUTAN|liputan6/);
+  assert.match(body,/<form class="search" action="\/cari" method="get" role="search">/);
+  assert.match(body,/name="q" maxlength="80"/);
+  assert.match(body,/aria-current="page">Beranda/);
+  assert.match(body,/aria-label="Jelajahi publikasi"/);
+  assert.match(body,/class="spotlight"/);
+  assert.match(body,/class="side-list"/);
+  assert.match(body,/Publikasi lainnya/);
+  assert.doesNotMatch(body,/Terpopuler|Trending/);
+  assert.equal((body.match(/class="card"/g)||[]).length,2);
+  assert.match(body,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
+  assert.match(body,/-webkit-line-clamp:2/);
+  assert.match(body,/\.card\{[^}]*box-shadow:none/);
+  assert.match(resp.headers.get("content-security-policy"),/form-action 'self'/);
+  assert.match(resp.headers.get("content-security-policy"),/script-src 'none'/);
+  assert.match(body,/class="date" datetime="2025-01-02T01:00:00.000Z"/);
+});
+
+test("portal search is read-only, bounded, parameterized, escaped and deliberately non-indexed",async()=>{
+  const seen=[];
+  const r=await handleRequest(req("/cari?q=jadwal+salat",{headers:{Authorization:"Bearer ignored",Cookie:"private=ignored"}}),stub([example],seen));
+  const html=await r.text();
+  assert.equal(r.status,200);
+  assert.equal(seen.length,1);
+  assert.match(seen[0].searchParams.get("query"),/title match \$terms \|\| pt::text\(content\) match \$terms/);
+  assert.ok(!seen[0].searchParams.get("query").includes("jadwal"));
+  assert.deepEqual(JSON.parse(seen[0].searchParams.get("$terms")),["jadwal","salat"]);
+  assert.match(html,/value="jadwal salat"/);
+  assert.match(html,/rel="canonical" href="https:\/\/berita.islami.or.id\/cari"/);
+  assert.match(html,/name="robots" content="noindex,follow"/);
+  assert.match(html,/Hasil yang ditemukan/);
+  assert.equal(r.headers.get("cache-control"),"no-store");
+  assert.equal(r.headers.get("x-robots-tag"),"noindex, follow");
+  const q='"><img src=x onerror=alert(1)>';
+  const suspiciousSeen=[];
+  const escaped=await handleRequest(req("/cari?q="+encodeURIComponent(q)),stub([],suspiciousSeen));
+  const suspiciousHtml=await escaped.text();
+  assert.equal(escaped.status,200);
+  assert.ok(!suspiciousSeen[0].searchParams.get("query").includes(q));
+  assert.doesNotMatch(suspiciousHtml,/<img src=x onerror|<script>/);
+  assert.match(suspiciousHtml,/value="&quot;&gt;&lt;img/);
+  assert.match(suspiciousHtml,/Tidak ditemukan publikasi/);
+});
+
+test("empty and invalid search terms do not query the CMS; pagination keeps search terms",async()=>{
+  const deny=async()=>{throw new Error("unexpected upstream")};
+  const empty=await handleRequest(req("/cari"),deny);
+  assert.equal(empty.status,200);
+  assert.match(await empty.text(),/Masukkan kata kunci/);
+  for(const path of ["/cari?q=a&q=b","/cari?q="+("x".repeat(81)),"/cari?q=1+2+3+4+5+6+7+8+9","/cari?q=a%00b","/cari?q=test&page=999"]) {
+    assert.equal((await handleRequest(req(path),deny)).status,404,path);
+  }
+  assert.equal((await handleRequest(req("/cari?q=test",{method:"POST"}),deny)).status,405);
+  const docs=Array.from({length:19},(_,i)=>({...example,slug:"artikel-"+i}));
+  const r=await handleRequest(req("/cari?q=jadwal+salat&page=2"),stub(docs));
+  assert.equal(r.status,200);
+  const html=await r.text();
+  assert.match(html,/href="\/cari\?q=jadwal%20salat&amp;page=3"/);
+  assert.match(html,/href="\/cari\?q=jadwal%20salat"/);
+});

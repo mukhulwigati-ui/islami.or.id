@@ -26,6 +26,14 @@ empty public-report page states that no report has been published and remains
 noindex until genuine editorial reports arrive. No new category or report was
 created by this implementation.
 
+The visual masthead uses the official ISLAMI logo from the existing main-site
+asset, with a verified lightweight image-optimizer rendition and original PNG
+fallback. The search form submits only a same-host GET to `/cari?q=…` and
+queries the same published editorial selector with bounded, parameterized
+search terms. Search responses are noindex, no-store and excluded from the
+sitemap; no private or financial content, external search service, scripts, or
+user credentials are involved.
+
 The home and section index pages are the unique canonical portal pages.
 Article detail at `/news/:slug` is rendered in full from the published news
 document, with canonical and Open Graph URL pointing to the unchanged existing
@@ -45,13 +53,13 @@ node --test portal/worker.test.mjs tests/seo-and-zakat.test.mjs
 Run with Node 22+; there are no package installs, build scripts, browser
 sessions, secrets, or migrations needed. Test fixtures cover routes/host
 scope, methods, filtering, sanitization, canonical tags and empty-state
-behavior. For a live public-feed smoke test without deploying:
+behavior, responsive editorial presentation and parameterized public search. For a live public-feed smoke test without deploying:
 
 ```sh
 node --input-type=module - <<'JS'
 import {handleRequest, PORTAL_ORIGIN} from './portal/worker.mjs';
 for (const path of ['/', '/berita','/artikel','/laporan',
-  '/news/cara-cek-jadwal-salat-sihat-kemenag','/robots.txt','/sitemap.xml',
+  '/news/cara-cek-jadwal-salat-sihat-kemenag','/cari?q=jadwal+salat','/robots.txt','/sitemap.xml',
   '/api/news','/studio']) {
   const response = await handleRequest(new Request(PORTAL_ORIGIN + path));
   console.log(path, response.status);

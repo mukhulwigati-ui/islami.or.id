@@ -15,9 +15,6 @@ export const revalidate = 0;
 // ============================================================================
 
 interface ProgramDonor {
-  name?: string;
-  amount?: number;
-  date?: string;
 
   orderId?: string;
   transactionId?: string;
@@ -56,7 +53,6 @@ interface SuccessTransaction {
 
   paymentAmount?: number;
 
-  donorName?: string;
 
   paidAt?: string;
 
@@ -216,9 +212,6 @@ export async function GET() {
             description,
 
             donors[] {
-              name,
-              amount,
-              date,
               orderId,
               transactionId
             },
@@ -251,7 +244,6 @@ export async function GET() {
 
             paymentAmount,
 
-            donorName,
 
             paidAt,
 
@@ -443,21 +435,6 @@ export async function GET() {
               (
                 tx
               ) => ({
-                name:
-                  tx.donorName?.trim() ||
-                  "Hamba Allah",
-
-                amount:
-                  safeNumber(
-                    tx.amount
-                  ),
-
-                date:
-                  formatDate(
-                    tx.paidAt ||
-                      tx.createdAt
-                  ),
-
                 orderId:
                   tx.orderId,
 
@@ -665,7 +642,6 @@ export async function GET() {
             // ---------------------------------------------------------------
 
             // Deduplication identifiers are server-only and not needed by the public UI.
-            donors: combinedDonors.map(({ name, amount, date }) => ({ name, amount, date })),
 
             donorsCount:
               totalDonorsCount,

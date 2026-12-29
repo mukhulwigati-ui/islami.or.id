@@ -30,15 +30,12 @@ import {
 import { supabase } from "@/lib/supabase/client";
 import ViewCounter from "@/components/ViewCounter";
 
+// Financial actions remain closed independently of identity configuration.
+const DONATION_CLIENT_AVAILABLE = false;
+
 // ============================================================================
 // TYPES
 // ============================================================================
-
-interface Donor {
-  name?: string;
-  date?: string;
-  amount?: number | string;
-}
 
 interface ReportItem {
   title?: string;
@@ -61,7 +58,7 @@ interface Program {
   targetAmount?: number | string;
   daysLeft?: number;
 
-  donors?: Donor[];
+  donorsCount?: number;
   reports?: ReportItem[];
 }
 
@@ -1553,6 +1550,7 @@ export default function CampaignDetailClient({
 
   useEffect(() => {
     let mounted = true;
+    if (!DONATION_CLIENT_AVAILABLE) return;
 
     async function loadProfileFromDatabase() {
       try {
@@ -1806,6 +1804,7 @@ export default function CampaignDetailClient({
   // ==========================================================================
 
   useEffect(() => {
+    if (!DONATION_CLIENT_AVAILABLE) return;
     if (
       !isPaymentOpen ||
       !payment ||
@@ -1881,6 +1880,7 @@ export default function CampaignDetailClient({
     async (
       silent = false
     ) => {
+      if (!DONATION_CLIENT_AVAILABLE) return;
       if (
         !payment?.transactionId
       ) {
@@ -2020,6 +2020,7 @@ export default function CampaignDetailClient({
   // ==========================================================================
 
   useEffect(() => {
+    if (!DONATION_CLIENT_AVAILABLE) return;
     if (
       !isPaymentOpen ||
       !payment ||
@@ -2057,6 +2058,7 @@ export default function CampaignDetailClient({
 
   const handleInlineSavePhone =
     async () => {
+      if (!DONATION_CLIENT_AVAILABLE) return;
       const clean =
         normalizePhone(
           inlinePhone
@@ -2162,6 +2164,7 @@ export default function CampaignDetailClient({
 
   const handleDonate =
     async () => {
+      if (!DONATION_CLIENT_AVAILABLE) return;
       if (
         submitting
       ) {
@@ -2697,12 +2700,7 @@ export default function CampaignDetailClient({
         )
       : 0;
 
-  const donors =
-    Array.isArray(
-      program.donors
-    )
-      ? program.donors
-      : [];
+  const donorsCount = Number.isSafeInteger(program.donorsCount) && program.donorsCount! >= 0 ? program.donorsCount : undefined;
 
   const reports =
     Array.isArray(
@@ -2856,11 +2854,7 @@ export default function CampaignDetailClient({
                   : "border-transparent"
               }`}
             >
-              Donatur (
-              {
-                donors.length
-              }
-              )
+              Donasi tercatat {donorsCount === undefined ? "" : `(${donorsCount})`}
             </button>
 
             <button
@@ -2935,63 +2929,10 @@ export default function CampaignDetailClient({
             {activeTab ===
               "donatur" && (
               <div className="space-y-3 py-1">
-                {donors.length >
-                0 ? (
-                  [...donors]
-                    .reverse()
-                    .map(
-                      (
-                        donor,
-                        index
-                      ) => (
-                        <div
-                          key={`${donor.name || "donor"}-${index}`}
-                          className="flex items-center justify-between rounded-xl border border-gray-200/80 bg-gray-50 p-3.5"
-                        >
-                          <div className="flex min-w-0 items-center space-x-3">
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-100 text-base font-bold text-[#0d5c91] shadow-inner">
-                              {(
-                                donor.name ||
-                                "H"
-                              )
-                                .toUpperCase()
-                                .slice(
-                                  0,
-                                  1
-                                )}
-                            </div>
-
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-slate-800 sm:text-base">
-                                {donor.name ||
-                                  "Hamba Allah"}
-                              </p>
-
-                              <p className="text-xs font-normal text-slate-400">
-                                {donor.date ||
-                                  "Baru saja"}
-                              </p>
-                            </div>
-                          </div>
-
-                          <p className="shrink-0 text-sm font-bold text-[#0d5c91] sm:text-base">
-                            +
-                            {formatRupiah(
-                              Number(
-                                donor.amount ||
-                                  0
-                              )
-                            )}
-                          </p>
-                        </div>
-                      )
-                    )
-                ) : (
-                  <p className="py-8 text-center text-sm text-slate-400 sm:text-base">
-                    Belum ada
-                    donatur.
-                  </p>
-                )}
+                <p className="py-5 text-center text-sm text-slate-600">
+                  {donorsCount === undefined ? "Jumlah donasi belum tersedia." : `${donorsCount} donasi tercatat.`}
+                </p>
+                <p className="text-center text-xs text-slate-500">Rincian donatur tidak ditampilkan untuk menjaga privasi.</p>
               </div>
             )}
 
@@ -3061,7 +3002,7 @@ export default function CampaignDetailClient({
 
       <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-50 flex justify-center pb-3">
         <div className="pointer-events-auto w-[calc(100%-1.5rem)] max-w-md rounded-2xl border border-gray-200 bg-white p-3.5 shadow-xl">
-          <button
+          {DONATION_CLIENT_AVAILABLE ? <button
             type="button"
             onClick={() =>
               setIsMobileFormOpen(
@@ -3071,7 +3012,7 @@ export default function CampaignDetailClient({
             className="w-full cursor-pointer rounded-xl bg-[#e91e63] py-4 text-sm font-extrabold uppercase tracking-wide text-white shadow-md transition-all hover:bg-pink-700 active:scale-[0.99] sm:text-base"
           >
             Donasi sekarang
-          </button>
+          </button> : <p role="status" className="w-full rounded-lg bg-amber-50 p-3 text-center text-sm font-semibold text-amber-900">Layanan donasi sementara dalam pemeliharaan.</p>}
         </div>
       </div>
 
@@ -3079,7 +3020,7 @@ export default function CampaignDetailClient({
       {/* DONATION FORM MODAL */}
       {/* ==================================================================== */}
 
-      {isMobileFormOpen && (
+      {DONATION_CLIENT_AVAILABLE && isMobileFormOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 backdrop-blur-xs sm:items-center sm:p-3"
           role="dialog"
@@ -3168,7 +3109,7 @@ export default function CampaignDetailClient({
       {/* QRIS PAYMENT MODAL */}
       {/* ==================================================================== */}
 
-      {isPaymentOpen &&
+      {DONATION_CLIENT_AVAILABLE && isPaymentOpen &&
         payment && (
           <QrisPaymentModal
             payment={

@@ -197,7 +197,6 @@ interface SuccessTransaction {
 
   transactionId?: string;
 
-  donorName?: string;
 
   amount?: number;
 
@@ -431,9 +430,6 @@ const HOME_QUERY = `
       daysLeft,
 
       donors[] {
-        name,
-        amount,
-        date,
         orderId,
         transactionId
       }
@@ -477,9 +473,6 @@ const HOME_QUERY = `
       daysLeft,
 
       donors[] {
-        name,
-        amount,
-        date,
         orderId,
         transactionId
       }
@@ -526,9 +519,6 @@ const HOME_QUERY = `
       daysLeft,
 
       donors[] {
-        name,
-        amount,
-        date,
         orderId,
         transactionId
       }
@@ -552,7 +542,6 @@ const HOME_QUERY = `
 
       transactionId,
 
-      donorName,
 
       amount,
 
@@ -717,21 +706,6 @@ function formatPrograms(
         ProgramDonor[] =
         matchingTransactions.map(
           (tx) => ({
-            name:
-              tx.donorName?.trim() ||
-              "Hamba Allah",
-
-            amount:
-              safeNumber(
-                tx.amount
-              ),
-
-            date:
-              formatDonationDate(
-                tx.paidAt ||
-                  tx.createdAt
-              ),
-
             orderId:
               tx.orderId,
 

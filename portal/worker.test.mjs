@@ -363,3 +363,16 @@ test("search empty state is query-specific and pagination does not invent totals
   assert.match(html,/aria-label="Halaman hasil pencarian"/);
   assert.match(html,/href="\/cari\?q=jadwal%20salat&amp;page=3" rel="next"/);
 });
+
+test("search prefers actual matching body text when ordinary excerpt does not contain a query term",async()=>{
+  const seen=[];
+  const docs=[{...example,excerpt:"Ringkasan awal artikel",matchingExcerpt:"Pengantar ".repeat(40)+"guru <img onerror=alert(1)> berperan dalam pendidikan."},{...example,slug:"artikel-dua",excerpt:"Ringkasan guru dari redaksi",matchingExcerpt:"Bagian guru kedua"}];
+  const r=await handleRequest(req("/cari?q=guru+pendidikan"),stub(docs,seen));
+  const h=await r.text();
+  assert.equal(r.status,200);
+  assert.match(seen[0].searchParams.get("query"),/matchingExcerpt.*match \$terms\[0\].*match \$terms\[1\].*children\[0\.\.\.64\]/);
+  assert.deepEqual(JSON.parse(seen[0].searchParams.get("$terms")),["guru","pendidikan"]);
+  assert.match(h,/…Pengantar .*<strong>guru<\/strong> &lt;img onerror=alert\(1\)&gt; berperan dalam <strong>pendidikan<\/strong>\./);
+  assert.match(h,/Ringkasan <strong>guru<\/strong> dari redaksi/);
+  assert.doesNotMatch(h,/Ringkasan awal artikel|Bagian guru kedua|<img onerror/);
+});

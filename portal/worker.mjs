@@ -99,7 +99,7 @@ function categoryPath(category) {
 function normalise(item) {
   const slug = safeSlug(item?.slug), title = safeText(item?.title, 200), publishedAt = isoDate(item?.publishedAt);
   if (!slug || !title || !publishedAt || Date.parse(publishedAt) > Date.now() || !["artikel","berita","laporan"].includes(item.category)) return null;
-  return {slug, title, publishedAt, category: item.category, excerpt: safeText(item.excerpt, 350), excerptTruncated: typeof item.excerpt === "string" && item.excerpt.trim().length > 350, editorialExcerpt: safeText(item.editorialExcerpt, 350), editorialExcerptTruncated: typeof item.editorialExcerpt === "string" && item.editorialExcerpt.trim().length > 350, imageUrl: safeImage(item.imageUrl), alt: safeText(item.alt, 220) || title, caption: safeText(item.caption, 280), content: Array.isArray(item.content) ? item.content.slice(0, 250) : []};
+  return {slug, title, publishedAt, category: item.category, excerpt: safeText(item.excerpt, 350), excerptTruncated: typeof item.excerpt === "string" && item.excerpt.trim().length > 350, matchingExcerpt: safeText(item.matchingExcerpt,20000), matchingExcerptTruncated: typeof item.matchingExcerpt === "string" && item.matchingExcerpt.trim().length > 20000, editorialExcerpt: safeText(item.editorialExcerpt, 350), editorialExcerptTruncated: typeof item.editorialExcerpt === "string" && item.editorialExcerpt.trim().length > 350, imageUrl: safeImage(item.imageUrl), alt: safeText(item.alt, 220) || title, caption: safeText(item.caption, 280), content: Array.isArray(item.content) ? item.content.slice(0, 250) : []};
 }
 
 export function renderPortableText(blocks) {
@@ -245,9 +245,26 @@ function highlightSearchText(value, queryText) {
   const pattern = new RegExp("(" + terms.join("|") + ")", "giu");
   return value.split(pattern).map((part,i) => i % 2 ? "<strong>" + e(part) + "</strong>" : e(part)).join("");
 }
+function searchExcerpt(item, queryText) {
+  const terms = [...new Set(queryText.match(/[\p{L}\p{N}]+/gu) || [])].sort((a,b) => b.length-a.length);
+  const pattern = terms.length ? new RegExp(terms.join("|"), "iu") : null;
+  let value = item.excerpt;
+  let truncated = item.excerptTruncated;
+  if (pattern && !pattern.test(value) && pattern.test(item.matchingExcerpt)) {
+    value = item.matchingExcerpt;
+    truncated = item.matchingExcerptTruncated;
+  }
+  const match = pattern?.exec(value);
+  let start = match && match.index >= 180 ? Math.max(0,match.index - 80) : 0;
+  if (start && /\s/.test(value.slice(start,match.index))) start += value.slice(start,match.index).search(/\s/) + 1;
+  const end = start + 245;
+  let snippet = value.slice(start,end);
+  if (end < value.length && /\s/.test(snippet.slice(Math.max(0,(match?.index ?? 0)-start + (match?.[0]?.length ?? 0))))) snippet = snippet.replace(/\s+\S*$/, "");
+  return (start ? "…" : "") + snippet + (end < value.length || truncated ? "…" : "");
+}
 function searchResult(item, queryText) {
   const address = "berita.islami.or.id › news › " + item.slug;
-  const excerpt = item.excerpt.length > 245 ? item.excerpt.slice(0,245).replace(/\s+\S*$/, "") + "…" : item.excerpt + (item.excerptTruncated ? "…" : "");
+  const excerpt = searchExcerpt(item,queryText);
   return '<li class="search-result"><article><a class="search-result-link" href="/news/' + e(item.slug) + '"><span class="search-result-source"><img class="search-result-icon" src="' + e(PUBLICATION_ICON) + '" alt="" width="28" height="28" loading="lazy"><span class="search-result-address"><span class="search-result-site">ISLAMI Berita</span>' + e(address) + '</span></span><h2 class="search-result-title">' + e(item.title) + '</h2></a><p class="search-result-snippet"><time class="search-result-date" datetime="' + e(item.publishedAt) + '">' + e(textDate(item.publishedAt)) + '</time> · ' + e(categoryLabel(item.category)) + (excerpt ? ' — ' + highlightSearchText(excerpt,queryText) : '') + '</p></article></li>';
 }
 function searchBody(queryText, items, pageNo, previous, next) {
@@ -398,7 +415,11 @@ export async function handleRequest(request, fetcher = fetch) {
       isSearch ? " && (title match $terms || pt::text(content) match $terms)" : "";
     const params = section ? {category:section.category} : isSearch ? {terms:tokens} : {};
     // Slice bounds are calculated from a numeric page; search terms are bound variables.
-    const raw = await sanity("*[" + SELECTOR + filter + "]|order(publishedAt desc,_id asc)[" + offset + "..." + (offset + PAGE_SIZE + 1) + "]{" + SUMMARY + "}", params, fetcher);
+    // Retrieve at most one matching text block per public result, at most
+    // 64 spans. The bound term indexes are generated solely from token count.
+    const blockMatch = tokens.map((_,i) => 'array::join(children[].text,"") match $terms[' + i + ']').join(" || ");
+    const searchProjection = isSearch ? ', "matchingExcerpt":array::join(content[_type == "block" && (' + blockMatch + ')][0].children[0...64].text,"")' : "";
+    const raw = await sanity("*[" + SELECTOR + filter + "]|order(publishedAt desc,_id asc)[" + offset + "..." + (offset + PAGE_SIZE + 1) + "]{" + SUMMARY + searchProjection + "}", params, fetcher);
     if (!Array.isArray(raw)) throw new Error("Invalid editorial list");
     const items = raw.slice(0,PAGE_SIZE).map(normalise).filter(Boolean).filter(item => !section || item.category === section.category);
     if (!items.length && pageNo > 1) return errorPage(404,method);

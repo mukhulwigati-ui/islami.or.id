@@ -1,6 +1,7 @@
 // components/News.tsx
 
 import Link from "next/link";
+import { NEWS_PORTAL_URL, PUBLIC_NEWS_SELECTOR, newsArticleUrl, validNewsSlug } from "@/lib/portal-links.mjs";
 
 import { clientPublik as client } from "@/lib/sanity";
 
@@ -32,8 +33,7 @@ interface NewsItem {
 
 const NEWS_QUERY = `
 *[
-  _type == "news" &&
-  defined(slug.current)
+  ${PUBLIC_NEWS_SELECTOR}
 ]
 | order(
     coalesce(
@@ -119,7 +119,7 @@ async function getLatestNews(): Promise<NewsItem[]> {
         typeof item.title === "string" &&
         item.title.trim() &&
         typeof item.slug === "string" &&
-        item.slug.trim()
+        validNewsSlug(item.slug)
     );
   } catch (error) {
     console.error(
@@ -156,7 +156,7 @@ export default async function News() {
         </h2>
 
         <Link
-          href="/news"
+          href={NEWS_PORTAL_URL + "/"}
           className="text-xs font-semibold text-sky-700 transition-colors hover:text-sky-900"
         >
           Lihat Semua
@@ -190,9 +190,7 @@ export default async function News() {
                 className="group border border-gray-100/80 bg-white shadow-sm transition-all duration-300 hover:shadow-md"
               >
                 <Link
-                  href={`/news/${encodeURIComponent(
-                    news.slug
-                  )}`}
+                  href={newsArticleUrl(news.slug)}
                   className="flex items-center gap-3.5 p-3"
                   aria-label={`Baca artikel: ${news.title}`}
                 >

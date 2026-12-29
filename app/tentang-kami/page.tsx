@@ -527,7 +527,7 @@ export default function TentangKamiPage() {
               <div className="mt-5 grid grid-cols-1 gap-2">
 
                 <Link
-                  href="/news"
+                  href="https://berita.islami.or.id/"
                   className="flex w-full items-center justify-center gap-2 bg-[#0d5c91] py-3 text-[10px] font-bold uppercase tracking-wider text-white transition hover:bg-sky-900"
                 >
                   Lihat Artikel Terbaru

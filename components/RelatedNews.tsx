@@ -72,7 +72,7 @@ export default function RelatedNews({ currentSlug, category, allNews }: RelatedN
 
           return (
             <a 
-              href={`/blog/${postSlug}`} 
+              href={`https://berita.islami.or.id/news/${encodeURIComponent(postSlug)}`}
               key={post.id || postSlug}
               className="group flex flex-col space-y-2 bg-transparent rounded-xl overflow-hidden transition-all duration-200"
             >

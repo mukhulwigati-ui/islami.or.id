@@ -4,6 +4,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
+import { PUBLIC_NEWS_SELECTOR } from '@/lib/portal-links.mjs';
 import { createClient } from 'next-sanity';
 
 const sanityClient = createClient({
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
     // ===================================================================
     // Karena 'program' menggunakan type string biasa, sedangkan 'news' kemungkinan mereferensikan dokumen kategori,
     // kita gunakan fungsi select() atau pengondisian agar tipe datanya tidak bentrok/null.
-    const query = `*[(_type == "news" || (_type in ["program","campaign"] && active != false)) && defined(slug.current) && title match $keyword][0...50] {
+    const query = `*[((${PUBLIC_NEWS_SELECTOR}) || (_type in ["program","campaign"] && active != false)) && defined(slug.current) && title match $keyword][0...50] {
       "id": _id,
       "type": select(_type == "news" => "news", "campaign"),
       "slug": slug.current,

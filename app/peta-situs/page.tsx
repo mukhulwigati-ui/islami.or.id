@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { NEWS_PORTAL_URL, PUBLIC_NEWS_SELECTOR, newsArticleUrl, validNewsSlug } from "@/lib/portal-links.mjs";
 import { createClient } from "@sanity/client";
 
 import {
@@ -144,7 +145,7 @@ const halamanInti = [
 
   {
     title: "Artikel Islam",
-    url: "/news",
+    url: NEWS_PORTAL_URL + "/",
     description:
       "Kumpulan artikel, informasi, dan pembaruan islami.or.id.",
     icon: Newspaper,
@@ -249,8 +250,7 @@ export default async function PetaSitusPage() {
 
         "news":
           *[
-            _type == "news" &&
-            defined(slug.current)
+            ${PUBLIC_NEWS_SELECTOR}
           ]
           | order(
             coalesce(
@@ -281,7 +281,7 @@ export default async function PetaSitusPage() {
       Array.isArray(
         data?.news
       )
-        ? data.news
+        ? data.news.filter(item => validNewsSlug(item.slug))
         : [];
   } catch (error) {
     console.error(
@@ -518,7 +518,7 @@ export default async function PetaSitusPage() {
                               item.url ===
                               "/"
                                 ? SITE_URL
-                                : `${SITE_URL}${item.url}`
+                                : item.url.startsWith("https://") ? item.url : `${SITE_URL}${item.url}`
                             }
                           </p>
 
@@ -670,7 +670,7 @@ export default async function PetaSitusPage() {
                         key={
                           item.slug
                         }
-                        href={`/news/${item.slug}`}
+                        href={newsArticleUrl(item.slug)}
                         className="group flex items-start gap-3 px-4 py-4 transition-colors hover:bg-slate-50 sm:px-5"
                       >
 
@@ -689,7 +689,7 @@ export default async function PetaSitusPage() {
                           </h3>
 
                           <p className="mt-1.5 break-all text-[9px] leading-relaxed text-slate-400">
-                            {`${SITE_URL}/news/${item.slug}`}
+                            {newsArticleUrl(item.slug)}
                           </p>
 
                         </div>

@@ -11,6 +11,7 @@ test("sitemap public paths resolve to real page files; no private URLs", () => {
   }
   assert.ok(PUBLIC_STATIC_PATHS.includes("/kalkulator"));
   assert.ok(!PUBLIC_STATIC_PATHS.includes("/zakat"));
+  assert.ok(!PUBLIC_STATIC_PATHS.includes("/news"));
 });
 test("metadata canonical and noindex remain consistent", () => {
   const meta = publicMetadata("Kalkulator Zakat", "Simulasi", "/kalkulator");

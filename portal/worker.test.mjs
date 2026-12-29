@@ -47,14 +47,22 @@ test("portal home lists real published editorial entries, no credentials or inco
   assert.equal(resp.headers.get("access-control-allow-origin"),null);
   assert.match(resp.headers.get("content-security-policy"),/script-src 'none'/);
 });
-test("existing article links remain canonical to www; detail is safe and readable",async()=>{
+test("article details are self-canonical on the editorial subdomain and safe",async()=>{
   const seen=[];
   const resp=await handleRequest(req("/news/artikel-uji"),stub(example,seen));
   const body=await resp.text();
   assert.equal(resp.status,200);
   assert.equal(seen[0].searchParams.get("$slug"),'"artikel-uji"');
-  assert.match(body,new RegExp('rel="canonical" href="'+MAIN_ORIGIN+'/news/artikel-uji"'));
+  assert.match(body,new RegExp('rel="canonical" href="'+PORTAL_ORIGIN+'/news/artikel-uji"'));
   assert.match(body,/Ilustrasi AI/);
+  assert.match(body,/property="og:url" content="https:\/\/berita.islami.or.id\/news\/artikel-uji"/);
+  const json=JSON.parse(body.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1]);
+  assert.equal(json["@graph"][0].url,PORTAL_ORIGIN+"/news/artikel-uji");
+  assert.equal(json["@graph"][0].headline,example.title);
+  assert.equal(json["@graph"][0].datePublished,"2025-01-02T01:00:00.000Z");
+  assert.ok(!("author" in json["@graph"][0]));
+  assert.equal(json["@graph"][1].itemListElement[2].item,PORTAL_ORIGIN+"/news/artikel-uji");
+  assert.doesNotMatch(body,/situs utama islami.or.id<\/a>/);
   assert.match(body,/https:\/\/sihat.kemenag.go.id\/jadwal-salat/);
   assert.match(body,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(body,/javascript:|<script>/);
@@ -85,16 +93,34 @@ test("schema-safe reports become public only via explicit published news categor
   assert.doesNotMatch(body,/Belum ada laporan umum/);
   assert.match(body,/name="robots" content="index,follow/);
 });
-test("sitemap lists unique self-canonical populated pages; no duplicate www detail URL",async()=>{
-  const resp=await handleRequest(req("/sitemap.xml"),stub({berita:3,artikel:2,laporan:0}));
+test("sitemap lists unique published canonical article URLs and populated public sections",async()=>{
+  const docs=[example,{...example,slug:"berita-uji",category:"berita"},example,{...example,slug:"belum",publishedAt:"2099-01-01T00:00:00Z"},{...example,slug:"rahasia",category:"private"},{...example,slug:"a/b"}];
+  const seen=[];
+  const resp=await handleRequest(req("/sitemap.xml"),stub(docs,seen));
   assert.equal(resp.status,200);
   assert.match(resp.headers.get("content-type"),/xml/);
+  assert.match(seen[0].searchParams.get("query"),/\[0\.\.\.200\]/);
   const xml=await resp.text();
   assert.match(xml,/berita.islami.or.id\/artikel/);
   assert.match(xml,/berita.islami.or.id\/berita/);
-  assert.doesNotMatch(xml,/www.islami|\/news\/|\/laporan/);
+  assert.match(xml,/berita.islami.or.id\/news\/artikel-uji/);
+  assert.match(xml,/berita.islami.or.id\/news\/berita-uji/);
+  assert.equal((xml.match(/news\/artikel-uji/g)||[]).length,1);
+  assert.doesNotMatch(xml,/www.islami|\/laporan|\/rahasia|\/belum|\/a%2F/);
   const robots=await (await handleRequest(req("/robots.txt"),stub([]))).text();
   assert.match(robots,/Sitemap: https:\/\/berita.islami.or.id\/sitemap.xml/);
+});
+test("sitemap uses bounded pages for future published detail URLs",async()=>{
+  const seen=[];
+  const page=Array.from({length:200},(_,i)=>({...example,slug:"artikel-"+i}));
+  const fetcher=async(raw,init)=>stub(seen.length===0?page:[{...example,slug:"artikel-200"}],seen)(raw,init);
+  const r=await handleRequest(req("/sitemap.xml"),fetcher);
+  assert.equal(r.status,200);
+  assert.equal(seen.length,2);
+  assert.match(seen[1].searchParams.get("query"),/\[200\.\.\.400\]/);
+  const xml=await r.text();
+  assert.match(xml,/news\/artikel-200/);
+  assert.equal((xml.match(/<loc>/g)||[]).length,203);
 });
 test("private routes, invalid slug and non-read methods never touch upstream",async()=>{
   const reject=async()=>{throw new Error("Unexpected upstream")};
@@ -223,14 +249,14 @@ test("article detail has readable editorial structure, actual WIB publication ti
   assert.doesNotMatch(body,/Redaksi ISLAMI ·|Oleh /);
   assert.match(body,/Diterbitkan 2 Januari 2025, 08:06 WIB/);
   assert.match(body,/src="https:\/\/www.islami.or.id\/images\/icon-192x192.png"/);
-  const canonical=MAIN_ORIGIN+"/news/artikel-uji";
+  const canonical=PORTAL_ORIGIN+"/news/artikel-uji";
   const encoded=encodeURIComponent(canonical);
   assert.ok(body.includes("https://wa.me/?text=" + encodeURIComponent(data.title+" "+canonical)));
   assert.ok(body.includes("https://www.facebook.com/sharer/sharer.php?u="+encoded));
   assert.ok(body.includes("https://twitter.com/intent/tweet?text="+encodeURIComponent(data.title)+"&amp;url="+encoded));
   assert.ok(body.includes("https://t.me/share/url?url="+encoded+"&amp;text="+encodeURIComponent(data.title)));
   assert.match(body,/target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"/);
-  assert.match(body,/id="share-url" readonly value="https:\/\/www.islami.or.id\/news\/artikel-uji"/);
+  assert.match(body,/id="share-url" readonly value="https:\/\/berita.islami.or.id\/news\/artikel-uji"/);
   assert.match(body,/aria-label="Perbesar gambar artikel"/);
   assert.match(body,/w=1600&amp;fit=max/);
   assert.match(body,/<figcaption>Ilustrasi AI<\/figcaption>/);
@@ -375,4 +401,11 @@ test("search prefers actual matching body text when ordinary excerpt does not co
   assert.match(h,/…Pengantar .*<strong>guru<\/strong> &lt;img onerror=alert\(1\)&gt; berperan dalam <strong>pendidikan<\/strong>\./);
   assert.match(h,/Ringkasan <strong>guru<\/strong> dari redaksi/);
   assert.doesNotMatch(h,/Ringkasan awal artikel|Bagian guru kedua|<img onerror/);
+});
+
+test("case-insensitive old slug resolves to the exact published portal canonical",async()=>{
+  const resp=await handleRequest(req("/news/ARTIKEL-UJI"),stub(example));
+  assert.equal(resp.status,308);
+  assert.equal(resp.headers.get("location"),PORTAL_ORIGIN+"/news/artikel-uji");
+  assert.equal((await handleRequest(req("/news/ARTIKEL-UJI"),stub({...example,slug:"unrelated"}))).status,404);
 });

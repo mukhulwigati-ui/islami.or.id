@@ -224,13 +224,13 @@ function footerMarkup() {
     '<section class="footer-section footer-contact" aria-label="Hubungi ISLAMI"><p class="footer-heading">Hubungi Kami</p><p>Untuk pertanyaan atau saran, kunjungi halaman kontak resmi ISLAMI.</p><a class="footer-contact-link" href="' + MAIN_ORIGIN + '/kontak"><span class="footer-contact-icon" aria-hidden="true">✉</span> Kontak resmi</a></section></div>' +
     '<p class="footer-copyright">Hak cipta © ' + e(year) + ' <strong>islami.or.id</strong></p></div></footer>';
 }
-function page({ title, description, canonical, active, body, image = FALLBACK_IMAGE, article = false, noindex = false, previous, next, search = "" }) {
+function page({ title, description, canonical, active, body, image = FALLBACK_IMAGE, article = false, noindex = false, previous, next, search = "", structuredData }) {
   const links = NAV.map(([path, label]) => '<a href="' + path + '"' + (active === path ? ' aria-current="page"' : "") + ">" + e(label) + "</a>").join("");
   return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
     '<title>' + e(title) + ' | ISLAMI Berita</title><meta name="description" content="' + e(description) + '"><link rel="canonical" href="' + e(canonical) + '">' +
     '<meta name="robots" content="' + (noindex ? "noindex,follow" : "index,follow,max-image-preview:large") + '">' +
     (previous ? '<link rel="prev" href="' + e(previous) + '">' : "") + (next ? '<link rel="next" href="' + e(next) + '">' : "") +
-    '<meta property="og:type" content="' + (article ? "article" : "website") + '"><meta property="og:locale" content="id_ID"><meta property="og:site_name" content="ISLAMI Berita"><meta property="og:title" content="' + e(title) + '"><meta property="og:description" content="' + e(description) + '"><meta property="og:url" content="' + e(canonical) + '"><meta property="og:image" content="' + e(image) + '"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="' + MAIN_ORIGIN + '/favicon.ico"><style>' + CSS + '</style></head><body>' +
+    '<meta property="og:type" content="' + (article ? "article" : "website") + '"><meta property="og:locale" content="id_ID"><meta property="og:site_name" content="ISLAMI Berita"><meta property="og:title" content="' + e(title) + '"><meta property="og:description" content="' + e(description) + '"><meta property="og:url" content="' + e(canonical) + '"><meta property="og:image" content="' + e(image) + '"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="' + MAIN_ORIGIN + '/favicon.ico"><style>' + CSS + '</style>' + (structuredData ? '<script type="application/ld+json">' + JSON.stringify(structuredData).replace(/</g,"\\u003c") + '</script>' : '') + '</head><body>' +
     '<a class="skip" href="#main">Lewati ke konten</a><header><div class="wrap"><div class="mast"><a class="brand" href="/" aria-label="ISLAMI Berita – Beranda"><picture><source type="image/webp" srcset="' + e(OPTIMIZED_LOGO) + '"><img src="' + e(OFFICIAL_LOGO) + '" alt="islami.or.id" width="3780" height="940" fetchpriority="high"></picture></a><form class="search" action="/cari" method="get" role="search"><label class="sr-only" for="search-query">Cari berita dan artikel</label><input type="search" id="search-query" name="q" maxlength="80" required placeholder="Berita apa yang ingin Anda baca?" value="' + e(search) + '"><button type="submit">CARI</button></form><a class="main-site" href="' + MAIN_ORIGIN + '/">Situs utama ↗</a></div></div><div class="nav-shell"><nav class="wrap nav" aria-label="Menu portal">' + links + '</nav></div><div class="topics-shell"><nav class="wrap topics" aria-label="Jelajahi publikasi"><span>Jelajahi:</span><a href="/berita">Kabar ISLAMI</a><a href="/artikel">Artikel Islami</a><a href="/laporan">Laporan Publik</a></nav></div></header>' +
     '<main id="main" class="wrap">' + body + '</main>' + footerMarkup() + '</body></html>';
 }
@@ -328,6 +328,16 @@ async function articleSuggestions(item, fetcher) {
     return {related,recent};
   } catch { return {related:[],recent:[]}; }
 }
+function articleSchema(item, canonical, description) {
+  return {"@context":"https://schema.org","@graph":[
+    {"@type":item.category === "berita" ? "NewsArticle" : "Article","@id":canonical+"#article",mainEntityOfPage:canonical,url:canonical,headline:item.title,description,datePublished:item.publishedAt,image:[item.imageUrl],inLanguage:"id-ID",publisher:{"@type":"Organization",name:"ISLAMI",url:PORTAL_ORIGIN,logo:{"@type":"ImageObject",url:OFFICIAL_LOGO}}},
+    {"@type":"BreadcrumbList","itemListElement":[
+      {"@type":"ListItem",position:1,name:"Beranda",item:PORTAL_ORIGIN+"/"},
+      {"@type":"ListItem",position:2,name:categoryLabel(item.category),item:PORTAL_ORIGIN+categoryPath(item.category)},
+      {"@type":"ListItem",position:3,name:item.title,item:canonical}
+    ]}
+  ]};
+}
 function detailBody(item,canonical,related,recent) {
   const category = categoryLabel(item.category);
   const categoryUrl = categoryPath(item.category);
@@ -340,7 +350,7 @@ function detailBody(item,canonical,related,recent) {
   const recommendation = related.length ? '<section class="article-related" aria-label="Baca juga"><h2>Baca juga</h2><ul>' + related.slice(0,2).map(post=>'<li><a href="/news/' + encodeURIComponent(post.slug) + '">' + e(post.title) + '</a></li>').join("") + '</ul></section>' : '';
   const article = '<article class="detail" aria-labelledby="article-title"><nav class="crumbs" aria-label="Jejak navigasi"><a href="/">Beranda</a><span class="crumb-divider" aria-hidden="true">›</span><a href="' + categoryUrl + '">' + e(category) + '</a><span class="crumb-divider" aria-hidden="true">›</span><span aria-current="page">Detail</span></nav><section class="article-heading"><h1 id="article-title">' + e(item.title) + '</h1>' + lead +
     '<div class="article-context"><div class="article-meta"><img class="publication-mark" src="' + e(PUBLICATION_ICON) + '" alt="" width="35" height="35"><div><p class="publication-name">Publikasi ISLAMI</p><time class="article-date" datetime="' + e(item.publishedAt) + '">Diterbitkan ' + e(publicationDate(item.publishedAt)) + '</time></div></div>' + articleShare(item,canonical) + '</div></section>' +
-    figure + '<div class="prose">' + renderPortableText(item.content) + '</div>' + recommendation + '<p class="source">Artikel ini juga tersedia di <a href="' + e(canonical) + '">situs utama islami.or.id</a>.</p></article>';
+    figure + '<div class="prose">' + renderPortableText(item.content) + '</div>' + recommendation + '<p class="source">Publikasi resmi <a href="/">ISLAMI Berita</a>.</p></article>';
   const sidebar = sidebarList("Publikasi terkait",related,categoryUrl,"Lihat " + category) + sidebarList("Publikasi terbaru",recent,"/","Lihat publikasi terbaru");
   return '<div class="article-grid' + (sidebar ? '' : ' single') + '">' + article + (sidebar ? '<aside class="article-sidebar" aria-label="Bacaan lainnya">' + sidebar + '</aside>' : '') + '</div>';
 }
@@ -366,13 +376,29 @@ export async function handleRequest(request, fetcher = fetch) {
   const path = url.pathname;
   if (path === "/robots.txt") return response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /studio/\nSitemap: " + PORTAL_ORIGIN + "/sitemap.xml\n", {method,contentType:"text/plain; charset=utf-8"});
   if (path === "/sitemap.xml") {
-    // Detail URLs are already indexed under the canonical www domain. The
-    // portal sitemap contains only its unique self-canonical section pages.
+    // A paged projection lists only actual, published canonical editorial URLs.
+    // Stop at the same bounded limit as portal pagination, and fail rather than
+    // silently publish an incomplete sitemap in the unlikely overflow case.
     try {
-      const counts = await sanity('{"berita":count(*[' + SELECTOR + ' && category->slug.current == "berita"]),"artikel":count(*[' + SELECTOR + ' && category->slug.current == "artikel"]),"laporan":count(*[' + SELECTOR + ' && category->slug.current == "laporan"])}', {}, fetcher);
-      if (!counts || ["berita","artikel","laporan"].some(key => typeof counts[key] !== "number")) throw new Error("Invalid editorial counts");
+      const articles = [];
+      const seen = new Set();
+      const categories = new Set();
+      const chunkSize = 200;
+      const maxArticles = PAGE_SIZE * MAX_PAGE;
+      for (let offset = 0; offset <= maxArticles; offset += chunkSize) {
+        const raw = await sanity("*[" + SELECTOR + "]|order(publishedAt desc,_id asc)[" + offset + "..." + (offset+chunkSize) + ']{ "slug":slug.current,title,publishedAt,"category":category->slug.current}', {}, fetcher);
+        if (!Array.isArray(raw) || raw.length > chunkSize || offset + raw.length > maxArticles) throw new Error("Invalid or oversized editorial sitemap");
+        for (const candidate of raw) {
+          const item = normalise(candidate);
+          if (!item || seen.has(item.slug)) continue;
+          seen.add(item.slug);
+          categories.add(item.category);
+          articles.push("<url><loc>" + e(PORTAL_ORIGIN + "/news/" + encodeURIComponent(item.slug)) + "</loc><lastmod>" + e(item.publishedAt) + "</lastmod></url>");
+        }
+        if (raw.length < chunkSize) break;
+      }
       const xml = '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
-        NAV.filter(([urlPath]) => urlPath === "/" || counts[urlPath.slice(1)] > 0).map(([urlPath]) => "<url><loc>" + e(PORTAL_ORIGIN + urlPath) + "</loc></url>").join("") + "</urlset>";
+        NAV.filter(([urlPath]) => urlPath === "/" || categories.has(urlPath.slice(1))).map(([urlPath]) => "<url><loc>" + e(PORTAL_ORIGIN + urlPath) + "</loc></url>").join("") + articles.join("") + "</urlset>";
       return response(xml,{method,contentType:"application/xml; charset=utf-8"});
     } catch {
       return response("Sitemap sementara tidak tersedia",{method,status:503,cache:"no-store",contentType:"text/plain; charset=utf-8",extra:{"Retry-After":"120"}});
@@ -384,14 +410,15 @@ export async function handleRequest(request, fetcher = fetch) {
   if (path !== "/" && !section && !detailMatch && !isSearch) return errorPage(404, method);
   try {
     if (detailMatch) {
-      const raw = await sanity("*[" + SELECTOR + " && slug.current == $slug][0]{" + DETAIL + "}", {slug:detailMatch[1]}, fetcher);
+      const raw = await sanity("*[" + SELECTOR + " && lower(slug.current) == lower($slug)][0]{" + DETAIL + "}", {slug:detailMatch[1]}, fetcher);
       const item = normalise(raw);
-      if (!item || item.slug !== detailMatch[1]) return errorPage(404, method);
-      const canonical = MAIN_ORIGIN + "/news/" + encodeURIComponent(item.slug);
+      if (!item || item.slug.toLowerCase() !== detailMatch[1].toLowerCase()) return errorPage(404, method);
+      const canonical = PORTAL_ORIGIN + "/news/" + encodeURIComponent(item.slug);
+      if (item.slug !== detailMatch[1]) return response("",{status:308,method,extra:{Location:canonical}});
       const desc = item.excerpt || "Baca " + item.title + " dari redaksi islami.or.id.";
       const {related,recent} = await articleSuggestions(item,fetcher);
       const body = detailBody(item,canonical,related,recent);
-      return response(page({title:item.title,description:desc,canonical,active:categoryPath(item.category),body,image:item.imageUrl,article:true}),{method});
+      return response(page({title:item.title,description:desc,canonical,active:categoryPath(item.category),body,image:item.imageUrl,article:true,structuredData:articleSchema(item,canonical,desc)}),{method});
     }
     const rawPage = url.searchParams.get("page");
     if (url.searchParams.getAll("page").length > 1 || (rawPage !== null && (!/^[1-9][0-9]{0,2}$/.test(rawPage) || Number(rawPage) > MAX_PAGE))) return errorPage(404,method);

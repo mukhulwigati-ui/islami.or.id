@@ -18,20 +18,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     entries.set(url, { url, ...(lastModified ? { lastModified } : {}) });
   }
   for (const path of PUBLIC_STATIC_PATHS) add(path);
-  const data = await client.fetch<{ campaigns?: Item[]; news?: Item[] }>(`{
+  const data = await client.fetch<{ campaigns?: Item[] }>(`{
     "campaigns": *[_type in ["program","campaign"] && active != false && defined(slug.current)] {
       "slug": slug.current, "updatedAt": _updatedAt, "createdAt": _createdAt
-    },
-    "news": *[_type == "news" && defined(slug.current)] {
-      "slug": slug.current, publishedAt, "updatedAt": _updatedAt, "createdAt": _createdAt
     }
   }`, {}, { next: { revalidate: 3600 } });
-  for (const [prefix, items] of [["campaign", data.campaigns], ["news", data.news]] as const) {
-    for (const item of items ?? []) {
-      const slug = validSlug(item.slug);
-      if (!slug) continue;
-      add(`/${prefix}/${encodeURIComponent(slug)}`, validDate(item.updatedAt) || validDate(item.publishedAt) || validDate(item.createdAt));
-    }
+  for (const item of data.campaigns ?? []) {
+    const slug = validSlug(item.slug);
+    if (!slug) continue;
+    add(`/campaign/${encodeURIComponent(slug)}`, validDate(item.updatedAt) || validDate(item.publishedAt) || validDate(item.createdAt));
   }
   return [...entries.values()];
 }

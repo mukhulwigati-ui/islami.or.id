@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const SITE_URL = "https://www.islami.or.id";
 export const DEFAULT_IMAGE = SITE_URL + "/opengraph-image.jpg";
-export const PUBLIC_STATIC_PATHS = ["/", "/news", "/program", "/kalkulator", "/peta-situs", "/tentang-kami", "/bantuan", "/faq", "/kontak", "/kebijakan-privasi", "/syarat-ketentuan", "/refund-policy"] as const;
+export const PUBLIC_STATIC_PATHS = ["/", "/program", "/kalkulator", "/peta-situs", "/tentang-kami", "/bantuan", "/faq", "/kontak", "/kebijakan-privasi", "/syarat-ketentuan", "/refund-policy"] as const;
 export const PRIVATE_PATHS = ["/api", "/admin", "/dashboard", "/auth", "/login", "/register", "/profile", "/akun", "/donasi-saya", "/favorit", "/notifikasi", "/pengaturan", "/kuitansi", "/referral", "/studio", "/checkout", "/payment", "/pay-qris", "/donation", "/thank-you", "/fundraiser/stats"] as const;
 
 export function publicMetadata(title: string, description: string, path: string): Metadata {

@@ -49,18 +49,24 @@ and fail-soft; its absence does not interrupt a published article. Native
 sharing links send only the public canonical article title/link when a reader
 chooses to use them. A readonly copyable URL field works without scripts.
 No fabricated author, rankings, comments, external assets or third-party
-tracking is introduced. The canonical and Open Graph URL point to the unchanged existing
-`https://www.islami.or.id/news/:slug` to preserve existing indexing and social
-links; the portal sitemap contains only populated, self-canonical sections and
-homepage. Embedded non-block content is not executed; a link to the original
-main-site article remains available. Sanity publishes without deploying the
+tracking is introduced. The portal is now the authoritative editorial site. Article canonical, Open
+Graph, social shares, Article/Breadcrumb JSON-LD and sitemap entries point to
+`https://berita.islami.or.id/news/:slug`. The portal sitemap contains its
+homepage, populated public sections and unique published article details,
+using bounded batches of up to 200 records (1,800 articles max, failing with
+503 instead of silently omitting records if exceeded). Empty sections and
+private/search URLs stay excluded. Main site `/news` and `/news/:slug`
+respond with HTTP 308 to the portal (no query parameters forwarded), accepting
+only validated single-segment slugs. Unknown articles return 404 at the
+destination. Old inbound links remain usable; no main donation URLs migrate.
+Embedded non-block content is not executed. Sanity publishes without deploying the
 Worker again (normal CDN/cache delay may apply).
 
 ## Test locally, no Cloudflare writes
 
 ```sh
 node --check portal/worker.mjs
-node --test portal/worker.test.mjs tests/seo-and-zakat.test.mjs
+node --test portal/worker.test.mjs tests/seo-and-zakat.test.mjs tests/mobile-navigation.test.mjs tests/editorial-migration.test.mjs
 ```
 
 Run with Node 22+; there are no package installs, build scripts, browser
@@ -87,11 +93,12 @@ Reference:
 - https://developers.cloudflare.com/api/resources/workers/subresources/scripts/methods/update/
 - https://developers.cloudflare.com/api/resources/workers/subresources/domains/methods/update/
 
-1. Verify the existing ISLAMI zone/account, Free plan and that exact hostname
-   `berita.islami.or.id` has no DNS record, assigned Worker, or conflicting
-   route. Confirm the new Worker name `islami-berita` is not in use; never
-   overwrite an unrelated Worker. Leave `islami-web`, its DNS records and
-   routes unchanged.
+1. Verify the existing ISLAMI zone/account, Free plan and that the exact
+   hostname `berita.islami.or.id` belongs to Worker `islami-berita`. Never
+   overwrite an unrelated Worker or change domain/DNS assignments. Deploy the
+   canonical portal first, verify all old article slugs on it, then allow the
+   main application build to deploy; never enable old-host redirects before
+   the new-host content is confirmed available.
 2. Upload **this reviewed file exactly**, as the ES module `worker.mjs`, via
    Workers multipart upload `PUT /accounts/{account_id}/workers/scripts/islami-berita`.
    Metadata is `{"main_module":"worker.mjs","compatibility_date":"2026-12-29","bindings":[],"observability":{"enabled":true,"head_sampling_rate":0.1,"logs":{"enabled":true,"invocation_logs":true,"head_sampling_rate":0.1},"traces":{"enabled":true,"head_sampling_rate":0.1},"redact_query_string":true}}`.
@@ -106,20 +113,18 @@ Reference:
 3. Disable workers.dev and preview routing:
    `POST /accounts/{account_id}/workers/scripts/islami-berita/subdomain`
    with `{"enabled":false,"previews_enabled":false}`.
-4. Add only this custom domain, with no DNS override:
-   `PUT /accounts/{account_id}/workers/domains` with
-   `{"hostname":"berita.islami.or.id","service":"islami-berita","zone_id":"<verified zone ID>","enabled":true,"previews_enabled":false}`.
-   Cloudflare manages the DNS record and certificate. Do not override existing
-   DNS or an existing origin if it reports a conflict.
+4. Keep the existing custom domain and DNS record unchanged.
 5. Verify HTTPS/DNS, the public home and all sections, the existing article on
    both hosts, image CDN, sitemap, robots, expected 404s on `/api/news`,
    `/studio`, `/akun`, etc.; verify POST returns 405 and there are no cookies.
-   Only after success connect the main application's editorial navigation link
-   to this subdomain. The old /news and /news/:slug remain functional.
-6. To rollback this separate feature, remove only the new custom domain (and
-   revert any newly added portal navigation link); never remove or redeploy the
-   existing production Worker.
+   Only after portal success, deploy the reviewed main-site changes. Verify
+   old-host /news and every article /news/:slug gives 308, destination gives
+   200 with self-canonical portal URL, and main donation/account guards remain
+   unchanged. Verify main sitemap excludes article URLs. Submit portal
+   sitemap through its verified Search Console property. Do not request a
+   domain-wide Change of Address because only the editorial URLs moved.
+6. If a rollback is required, restore main-site routes first, then the
+   previous portal canonical behavior. Do not remove either hostname.
 
-The Worker uses only publicly available CDN content and a single bounded HTTP
-GET on data-dependent requests. Cloudflare's free daily Worker request budget
+The Worker uses only publicly available CDN content and bounded HTTP GETs on data-dependent requests. Cloudflare's free daily Worker request budget
 still applies across the account; no paid service or quota circumvention.

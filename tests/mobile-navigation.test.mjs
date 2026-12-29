@@ -8,10 +8,11 @@ const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8"
 test("all five app navigation destinations are existing routes", () => {
   assert.deepEqual(
     MOBILE_NAV_ITEMS.map(item => [item.label, item.href]),
-    [["Beranda", "/"], ["Program", "/program"], ["Donasi Saya", "/donasi-saya"], ["Berita", "/news"], ["Akun", "/akun"]]
+    [["Beranda", "/"], ["Program", "/program"], ["Donasi Saya", "/donasi-saya"], ["Berita", "https://berita.islami.or.id/"], ["Akun", "/akun"]]
   );
   for (const { href } of MOBILE_NAV_ITEMS) {
-    assert.ok(existsSync(new URL("../app" + (href === "/" ? "" : href) + "/page.tsx", import.meta.url)), href);
+    if (href.startsWith("https://")) assert.equal(href,"https://berita.islami.or.id/");
+    else assert.ok(existsSync(new URL("../app" + (href === "/" ? "" : href) + "/page.tsx", import.meta.url)), href);
   }
   assert.equal(MOBILE_NAV_ITEMS.find(item => item.href === "/akun").private, true);
   assert.equal(MOBILE_NAV_ITEMS.find(item => item.href === "/donasi-saya").private, true);
@@ -30,7 +31,7 @@ test("nav available on public pages, not over studio or transactional action bar
 
 test("only one tab is marked active, including subroutes and account redirect", () => {
   for (const [path, activeHref] of [
-    ["/", "/"], ["/program", "/program"], ["/kalkulator", "/program"], ["/news/article", "/news"],
+    ["/", "/"], ["/program", "/program"], ["/kalkulator", "/program"], ["/news/article", null],
     ["/donasi-saya", "/donasi-saya"], ["/kuitansi", "/donasi-saya"], ["/akun", "/akun"], ["/login", "/akun"],
     ["/notifikasi", "/akun"], ["/bantuan", null],
   ]) {

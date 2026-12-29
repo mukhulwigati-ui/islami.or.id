@@ -2,6 +2,11 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
 export async function middleware(request: NextRequest) {
+  // Legacy public editorial URLs redirect independently of sessions. Never
+  // invoke account authentication or refresh cookies on these migrated routes.
+  if (request.nextUrl.pathname === "/news" || request.nextUrl.pathname.startsWith("/news/")) {
+    return NextResponse.next();
+  }
   let response = NextResponse.next({
     request: {
       headers: request.headers,

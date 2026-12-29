@@ -12,6 +12,7 @@ import {
 } from "next/navigation";
 
 import Link from "next/link";
+import { NEWS_PORTAL_URL, newsArticleUrl } from "@/lib/portal-links.mjs";
 
 import {
   Loader2,
@@ -332,19 +333,19 @@ function SearchResultsContent() {
                     const targetUrl =
                       item.type ===
                       "news"
-                        ? `/news/${item.slug}`
+                        ? newsArticleUrl(item.slug)
                         : `/campaign/${item.slug}`;
 
                     const displayUrl =
                       item.type ===
                       "news"
-                        ? `islami.or.id › news › ${item.slug}`
+                        ? `berita.islami.or.id › news › ${item.slug}`
                         : `islami.or.id › campaign › ${item.slug}`;
 
                     const description =
                       item.type ===
                       "news"
-                        ? `Baca artikel dan informasi terbaru di islami.or.id mengenai ${item.title}.`
+                        ? `Baca artikel dan informasi terbaru di berita.islami.or.id mengenai ${item.title}.`
                         : `Program kebaikan islami.or.id${item.category ? ` dalam kategori ${item.category}` : ""}. Lihat informasi lengkap dan cara berpartisipasi.`;
 
                     return (
@@ -519,7 +520,7 @@ function SearchResultsContent() {
               </p>
 
               <Link
-                href="/news"
+                href={NEWS_PORTAL_URL + "/"}
                 className="mt-5 flex w-full items-center justify-center border border-slate-300 bg-white py-3 text-[10px] font-bold uppercase tracking-wider text-slate-700 transition hover:bg-slate-100"
               >
                 Lihat Artikel Terbaru

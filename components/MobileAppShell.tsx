@@ -32,7 +32,7 @@ export default function MobileAppShell({ children }: { children: ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                prefetch={("private" in item && item.private) ? false : undefined}
+                prefetch={(("private" in item && item.private) || item.href.startsWith("https://")) ? false : undefined}
                 aria-current={active ? "page" : undefined}
                 className="islami-nav-item"
               >

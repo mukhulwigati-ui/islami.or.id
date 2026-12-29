@@ -489,7 +489,7 @@ export default function BlogDetailClient({
               </span>
 
               <Link
-                href="/news"
+                href="https://berita.islami.or.id/"
                 className="shrink-0 transition-colors hover:text-[#0d5c91]"
               >
                 Artikel

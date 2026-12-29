@@ -23,6 +23,7 @@ const restore = args.has("--restore-reviewed-sources");
 const fail = (message) => { console.error("ISLAMI stage verification failed:",message); process.exit(1); };
 if (identity && args.has("--public") || prepare && restore) fail("choose exactly one supported mode/action");
 if (identity && !getIdentityConfig()) fail("verified identity stage configuration missing or invalid");
+if (publicMode && process.env.ISLAMI_PROFILE_DISPLAY_ENABLED === "true") fail("public build must not enable profile display");
 if (publicMode && process.env.ISLAMI_ACCOUNT_STAGE === "identity-only") fail("public build must not enable identity stage");
 if (identity && (process.env.ISLAMI_IDENTITY_SIGNUP_ENABLED === "true" || process.env.ISLAMI_IDENTITY_GOOGLE_ENABLED === "true")) fail("signup and Google are not approved for this audited build");
 
@@ -32,6 +33,7 @@ const identityPaths = [
   "middleware.ts", "lib/request-policy.ts", "lib/service-availability.ts", "lib/identity-config.mjs", "app/login/page.tsx", "app/akun/page.tsx",
   "app/auth/callback/route.ts", "components/IdentityOnlyLogin.tsx",
   "components/IdentitySignOut.tsx", "components/RestrictedServicePage.tsx",
+  "components/AccountHub.tsx", "components/AccountProfileEditor.tsx", "lib/profile-display.mjs", "app/api/account/display-name/route.ts",
   "components/Hero.tsx", "components/CampaignDetailClient.tsx", "components/NotificationDropdown.tsx",
   "app/api/programs/route.ts", "app/api/campaign/[slug]/route.ts", "app/page.tsx",
   "app/program/page.tsx", "components/Campaign.tsx", "lib/public-donation-summary.mjs",

@@ -51,7 +51,7 @@ test("all sensitive API entrypoints deny by default before any provider/data acc
   }
 });
 
-test("account stage has no data-client access and verifies immutable authenticated identity server side", () => {
+test("account stage verifies immutable authenticated identity and only separately gated display-name read", () => {
   const login = read("app/login/page.tsx");
   const account = read("app/akun/page.tsx");
   const form = read("components/IdentityOnlyLogin.tsx");
@@ -61,9 +61,12 @@ test("account stage has no data-client access and verifies immutable authenticat
   assert.match(account,/supabase\.auth\.getUser\(\)/);
   assert.match(account,/user\?\.id/);
   assert.match(account,/email_confirmed_at/);
-  for (const source of [login, account, form, callback]) {
+  for (const source of [login, form, callback]) {
     assert.doesNotMatch(source,/\.from\(|\.rpc\(|\.storage\.|\.upsert\(|\.insert\(|\.update\(|user_metadata|app_metadata/);
   }
+  assert.match(account,/if \(getProfileDisplayConfig\(\)\) \{[\s\S]*?\.from\("profiles"\)\.select\("name"\)\.eq\("id",user.id\)\.maybeSingle\(\)/);
+  assert.doesNotMatch(account,/\.rpc\(|\.storage\.|\.upsert\(|\.insert\(|\.update\(|user_metadata|app_metadata|\.from\("(?!profiles)/);
+  assert.equal((account.match(/\.from\(/g)||[]).length,1);
   assert.match(form,/config\.signup/);
   assert.match(form,/config\.google/);
   assert.match(form,/signUp\(/);

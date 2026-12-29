@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import AccountHub, { type ProfileState } from "@/components/AccountHub";
+import { getProfileDisplayConfig, normalizeDisplayName } from "@/lib/profile-display.mjs";
 import IdentitySignOut from "@/components/IdentitySignOut";
 import RestrictedServicePage from "@/components/RestrictedServicePage";
 import { getIdentityConfig } from "@/lib/service-availability";
@@ -22,7 +23,8 @@ export default async function IdentityAccountPage() {
   });
 
   // The only authority is the authenticated, verified Supabase identity.
-  // No profiles, donations, fundraiser, phone or role metadata is consulted.
+  // Optional display-name read is separately gated and scoped to exact own id.
+  // No donations, fundraiser, phone or role metadata is consulted.
   const { data: { user }, error } = await supabase.auth.getUser().catch(() => ({ data: { user: null }, error: true }));
   if (error || !user?.id) redirect("/login");
 
@@ -36,14 +38,12 @@ export default async function IdentityAccountPage() {
     );
   }
 
-  return (
-    <section className="mx-4 my-8 space-y-4 rounded-2xl border border-stone-200 bg-white p-5">
-      <h1 className="text-xl font-bold text-stone-900">Akun ISLAMI</h1>
-      <p className="text-sm font-semibold text-emerald-800">Identitas akun terverifikasi.</p>
-      <p className="text-sm break-all text-stone-700">{user.email}</p>
-      <p className="text-sm leading-relaxed text-stone-600">Riwayat donasi, perubahan profil dan layanan transaksi belum tersedia.</p>
-      <IdentitySignOut url={config.url} anonKey={config.key} />
-      <div><Link className="text-sm underline" href="/">Kembali ke beranda</Link></div>
-    </section>
-  );
+  let profile: ProfileState = {status:"disabled"};
+  if (getProfileDisplayConfig()) {
+    try {
+      const { data, error: profileError } = await supabase.from("profiles").select("name").eq("id",user.id).maybeSingle();
+      profile = !profileError && data ? {status:"ready",name:normalizeDisplayName(data.name) ?? ""} : {status:"unavailable"};
+    } catch { profile = {status:"unavailable"}; }
+  }
+  return <AccountHub email={user.email} profile={profile} url={config.url} anonKey={config.key}/>;
 }

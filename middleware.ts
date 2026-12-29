@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_ORIGIN, getIdentityConfig } from "@/lib/service-availability";
 
+import { getProfileDisplayConfig } from "@/lib/profile-display.mjs";
 import { classifyRequest } from "@/lib/request-policy";
 
 function privateHeaders(response: NextResponse) {
@@ -15,7 +16,7 @@ export async function middleware(request: NextRequest) {
 
   const policy = classifyRequest(pathname, request.method);
   // Public methods and routes are explicit, never dependent on credentials.
-  if (policy === "deny") {
+  if (policy === "deny" || (policy === "profile-display-update" && !getProfileDisplayConfig())) {
     return privateHeaders(NextResponse.json({
       success: false, code: "SERVICE_TEMPORARILY_UNAVAILABLE",
       message: "Layanan sementara belum tersedia.",
@@ -25,6 +26,7 @@ export async function middleware(request: NextRequest) {
     return privateHeaders(new NextResponse("Halaman tidak ditemukan.", { status: 404 }));
   }
   if (policy === "public") return NextResponse.next();
+  if (policy === "profile-display-update") return privateHeaders(NextResponse.next());
   // Exact login/callback and reviewed maintenance pages cannot access accounts.
   if (policy === "identity-entry" || policy === "maintenance-page") {
     return privateHeaders(NextResponse.next());

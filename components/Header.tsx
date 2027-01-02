@@ -32,11 +32,16 @@ export default function Header() {
         {/* 1. Logo Yayasan */}
         <Link href="/" className="flex items-center shrink-0">
           <div className="relative h-7 w-auto flex items-center overflow-hidden">
-            <img 
-              src="/images/logo-islami.png" 
-              alt="Logo islami.or.id" 
-              className="h-full w-auto object-contain"
-            />
+            <picture className="h-full">
+              <source type="image/webp" srcSet="/images/logo-islami-384.webp" />
+              <img
+                src="/images/logo-islami.png"
+                width={3780}
+                height={940}
+                alt="Logo islami.or.id"
+                className="h-full w-auto object-contain"
+              />
+            </picture>
           </div>
         </Link>
 

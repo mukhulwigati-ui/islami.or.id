@@ -1,6 +1,7 @@
 // components/News.tsx
 
 import Link from "next/link";
+import PublicImage from "@/components/PublicImage";
 import { NEWS_PORTAL_URL, PUBLIC_NEWS_SELECTOR, newsArticleUrl, validNewsSlug } from "@/lib/portal-links.mjs";
 
 import { clientPublik as client } from "@/lib/sanity";
@@ -199,8 +200,9 @@ export default async function News() {
                   {/* ====================================================== */}
 
                   <div className="relative aspect-[16/10] w-28 shrink-0 overflow-hidden bg-gray-100 sm:w-32">
-                    <img
+                    <PublicImage
                       src={image}
+                      variant="thumb"
                       alt={news.title}
                       width={320}
                       height={200}

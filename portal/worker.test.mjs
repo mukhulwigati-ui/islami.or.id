@@ -426,3 +426,17 @@ test("case-insensitive old slug resolves to the exact published portal canonical
   assert.equal(resp.headers.get("location"),PORTAL_ORIGIN+"/news/artikel-uji");
   assert.equal((await handleRequest(req("/news/ARTIKEL-UJI"),stub({...example,slug:"unrelated"}))).status,404);
 });
+
+test('lead/card delivery negotiates responsive formats without changing JPEG sharing, source photo or enlargement',async()=>{
+  const lead=await (await handleRequest(req('/'),stub([example, {...example,slug:'second'}]))).text();
+  assert.match(lead,/rel="preconnect" href="https:\/\/cdn\.sanity\.io"/);
+  assert.match(lead,/<img class="lead-photo" src="[^\"]*fm=jpg[^\"]*" srcset="[^\"]*w=480&amp;fit=max&amp;auto=format&amp;q=80 480w/);
+  assert.match(lead,/<img class="lead-photo"[^>]*fetchpriority="high"/);
+  assert.match(lead,/<img class="photo"[^>]*srcset="[^\"]*auto=format[^\"]*"[^>]*loading="lazy"/);
+  const detail=await (await handleRequest(req('/news/artikel-uji'),stub(example))).text();
+  assert.match(detail,/property="og:image" content="[^\"]*fm=jpg/);
+  assert.match(detail,/href="[^\"]*w=1600&amp;fit=max&amp;fm=jpg&amp;q=80" aria-label="Perbesar gambar artikel"/);
+  assert.match(detail,/<img class="photo"[^>]*srcset="[^\"]*auto=format/);
+  assert.match(detail,/<figcaption>Ilustrasi AI<\/figcaption>/);
+  assert.doesNotMatch(detail,/bad=danger/);
+});

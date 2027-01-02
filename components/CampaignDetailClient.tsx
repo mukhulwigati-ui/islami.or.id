@@ -29,6 +29,7 @@ import {
 
 import { supabase } from "@/lib/supabase/client";
 import ViewCounter from "@/components/ViewCounter";
+import PublicImage from "@/components/PublicImage";
 
 // Financial actions remain closed independently of identity configuration.
 const DONATION_CLIENT_AVAILABLE = false;
@@ -2729,10 +2730,9 @@ export default function CampaignDetailClient({
         <article className="space-y-4 rounded-xl border border-gray-200/90 bg-white p-4 shadow-sm sm:p-6">
           <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-gray-100 bg-gray-100 shadow-inner">
             {program.image ? (
-              <img
-                src={
-                  program.image
-                }
+              <PublicImage
+                src={program.image}
+                variant="banner"
                 alt={
                   program.title ||
                   "Program kebaikan islami.or.id"

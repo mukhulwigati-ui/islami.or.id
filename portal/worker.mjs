@@ -69,7 +69,7 @@ function isoDate(value) {
   const date = new Date(value);
   return Number.isFinite(date.getTime()) ? date.toISOString() : "";
 }
-function safeImage(value, width = 900) {
+function safeImage(value, width = 900, format = "jpg") {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.origin !== "https://cdn.sanity.io" || url.username || url.password ||
@@ -78,10 +78,28 @@ function safeImage(value, width = 900) {
     const image = new URL(url.origin + url.pathname);
     image.searchParams.set("w", String(width));
     image.searchParams.set("fit", "max");
-    image.searchParams.set("fm", "jpg");
+    // Metadata and full-size share/enlarge URLs remain deterministic JPEGs;
+    // in-page renditions can negotiate newer formats with the browser.
+    if (format === "auto") image.searchParams.set("auto", "format");
+    else image.searchParams.set("fm", "jpg");
     image.searchParams.set("q", "80");
     return image.href;
   } catch { return FALLBACK_IMAGE; }
+}
+// Responsive presentation only: keep the existing validated JPEG src as
+// the fallback for non-srcset clients and preserve the original photo in OG.
+const PORTAL_LEAD_SIZES = "(min-width: 1132px) 740px, (min-width: 800px) 66vw, calc(100vw - 32px)";
+const PORTAL_CARD_SIZES = "(min-width: 1132px) 263px, (min-width: 1000px) 25vw, (min-width: 800px) 33vw, (min-width: 560px) 50vw, calc(100vw - 32px)";
+function responsivePhoto(value, width, widths, sizes) {
+  const fallback = safeImage(value,width);
+  const src = 'src="' + e(fallback) + '"';
+  if (fallback === FALLBACK_IMAGE) return src;
+  const match = /-([1-9]\d*)x[1-9]\d*\.(?:jpg|jpeg|png|webp|avif)$/i.exec(new URL(fallback).pathname);
+  if (!match) return src;
+  const originalWidth = Number(match[1]);
+  if (!Number.isSafeInteger(originalWidth)) return src;
+  const candidates = [...new Set(widths.map(w=>Math.min(w,originalWidth)))];
+  return src + ' srcset="' + e(candidates.map(w=>safeImage(value,w,"auto") + " " + w + "w").join(", ")) + '" sizes="' + e(sizes) + '"';
 }
 function safeLink(value) {
   try {
@@ -249,12 +267,13 @@ function page({ title, description, canonical, active, body, image = FALLBACK_IM
     '<title>' + e(title) + ' | ISLAMI Berita</title><meta name="description" content="' + e(description) + '"><link rel="canonical" href="' + e(canonical) + '">' +
     '<meta name="robots" content="' + (noindex ? "noindex,follow" : "index,follow,max-image-preview:large") + '">' +
     (previous ? '<link rel="prev" href="' + e(previous) + '">' : "") + (next ? '<link rel="next" href="' + e(next) + '">' : "") +
+    (body.includes('src="https://cdn.sanity.io/') ? '<link rel="preconnect" href="https://cdn.sanity.io">' : '') +
     '<meta property="og:type" content="' + (article ? "article" : "website") + '"><meta property="og:locale" content="id_ID"><meta property="og:site_name" content="ISLAMI Berita"><meta property="og:title" content="' + e(title) + '"><meta property="og:description" content="' + e(description) + '"><meta property="og:url" content="' + e(canonical) + '"><meta property="og:image" content="' + e(image) + '"><meta name="twitter:card" content="summary_large_image"><link rel="icon" href="' + MAIN_ORIGIN + '/favicon.ico"><style>' + CSS + '</style>' + (structuredData ? '<script type="application/ld+json">' + JSON.stringify(structuredData).replace(/</g,"\\u003c") + '</script>' : '') + '</head><body>' +
     '<a class="skip" href="#main">Lewati ke konten</a><header><div class="wrap"><div class="mast"><a class="brand" href="/" aria-label="ISLAMI Berita – Beranda"><picture><source type="image/webp" srcset="' + e(OPTIMIZED_LOGO) + '"><img src="' + e(OFFICIAL_LOGO) + '" alt="islami.or.id" width="3780" height="940" fetchpriority="high"></picture></a><form class="search" action="/cari" method="get" role="search"><label class="sr-only" for="search-query">Cari berita dan artikel</label><input type="search" id="search-query" name="q" maxlength="80" required placeholder="Berita apa yang ingin Anda baca?" value="' + e(search) + '"><button type="submit">CARI</button></form><a class="main-site" href="' + MAIN_ORIGIN + '/">Situs utama ↗</a></div></div><div class="nav-shell"><nav class="wrap nav" aria-label="Menu portal">' + links + '</nav></div><div class="topics-shell"><nav class="wrap topics" aria-label="Jelajahi publikasi"><span>Jelajahi:</span><a href="/berita">Kabar ISLAMI</a><a href="/artikel">Artikel Islami</a><a href="/laporan">Laporan Publik</a></nav></div></header>' +
     '<main id="main" class="wrap">' + body + '</main>' + footerMarkup() + '</body></html>';
 }
 function card(item) {
-  return '<article class="card"><a href="/news/' + encodeURIComponent(item.slug) + '"><img class="photo" src="' + e(item.imageUrl === FALLBACK_IMAGE ? FALLBACK_IMAGE : safeImage(item.imageUrl,640)) + '" alt="' + e(item.alt) + '" width="640" height="360" loading="lazy"><div class="card-body"><span class="tag">' + e(categoryLabel(item.category)) + '</span><h3>' + e(item.title) + '</h3>' + dateMarkup(item.publishedAt) + "</div></a></article>";
+  return '<article class="card"><a href="/news/' + encodeURIComponent(item.slug) + '"><img class="photo" ' + responsivePhoto(item.imageUrl,640,[320,480,640],PORTAL_CARD_SIZES) + ' alt="' + e(item.alt) + '" width="640" height="360" loading="lazy"><div class="card-body"><span class="tag">' + e(categoryLabel(item.category)) + '</span><h3>' + e(item.title) + '</h3>' + dateMarkup(item.publishedAt) + "</div></a></article>";
 }
 // Search uses a separate text-only results template, not editorial image cards.
 function highlightSearchText(value, queryText) {
@@ -297,7 +316,7 @@ function spotlight(items) {
   if (!items.length) return "";
   const lead = items[0];
   const side = items.slice(1,5);
-  const leadHtml = '<article class="lead"><a href="/news/' + encodeURIComponent(lead.slug) + '"><img class="lead-photo" src="' + e(lead.imageUrl) + '" alt="' + e(lead.alt) + '" width="900" height="506" fetchpriority="high"><div class="lead-copy"><span class="lead-label">' + e(categoryLabel(lead.category)) + ' · Sorotan terbaru</span><h2>' + e(lead.title) + '</h2>' + (lead.excerpt ? "<p>" + e(lead.excerpt) + "</p>" : "") + dateMarkup(lead.publishedAt) + '</div></a></article>';
+  const leadHtml = '<article class="lead"><a href="/news/' + encodeURIComponent(lead.slug) + '"><img class="lead-photo" ' + responsivePhoto(lead.imageUrl,900,[480,640,900],PORTAL_LEAD_SIZES) + ' alt="' + e(lead.alt) + '" width="900" height="506" fetchpriority="high"><div class="lead-copy"><span class="lead-label">' + e(categoryLabel(lead.category)) + ' · Sorotan terbaru</span><h2>' + e(lead.title) + '</h2>' + (lead.excerpt ? "<p>" + e(lead.excerpt) + "</p>" : "") + dateMarkup(lead.publishedAt) + '</div></a></article>';
   if (!side.length) return '<section class="spotlight" aria-label="Sorotan terbaru">' + leadHtml + '</section>';
   const other = side.map((item,i) => '<li><a href="/news/' + encodeURIComponent(item.slug) + '"><span class="side-index" aria-hidden="true">' + (i + 1) + '</span><span><span class="tag">' + e(categoryLabel(item.category)) + '</span><span class="side-title">' + e(item.title) + '</span>' + dateMarkup(item.publishedAt) + '</span></a></li>').join("");
   return '<section class="spotlight" aria-label="Sorotan terbaru">' + leadHtml + '<aside class="side-list" aria-label="Publikasi lainnya"><h2>Publikasi lainnya</h2><ul>' + other + '</ul></aside></section>';
@@ -324,8 +343,8 @@ function sidebarList(title, items, href, linkText, variant) {
   const titleId = "sidebar-" + variant;
   const list = items.map((item,index) => {
     const feature = isRelated && index === 0;
-    const thumb = item.imageUrl === FALLBACK_IMAGE ? FALLBACK_IMAGE : safeImage(item.imageUrl,feature ? 640 : 320);
-    return '<li' + (feature ? ' class="sidebar-feature"' : '') + '><a href="/news/' + encodeURIComponent(item.slug) + '"><span class="sidebar-media"><img class="sidebar-thumb" src="' + e(thumb) + '" alt="" width="' + (feature ? '640' : '120') + '" height="' + (feature ? '360' : '90') + '" loading="lazy" decoding="async">' +
+    const thumb = responsivePhoto(item.imageUrl,feature ? 640 : 320,feature ? [320,480,640] : [160,256,320],feature ? '(min-width: 800px) 280px, calc(100vw - 64px)' : '(min-width: 800px) 82px, 94px');
+    return '<li' + (feature ? ' class="sidebar-feature"' : '') + '><a href="/news/' + encodeURIComponent(item.slug) + '"><span class="sidebar-media"><img class="sidebar-thumb" ' + thumb + ' alt="" width="' + (feature ? '640' : '120') + '" height="' + (feature ? '360' : '90') + '" loading="lazy" decoding="async">' +
       (isRelated ? "" : '<span class="sidebar-index" aria-hidden="true">' + String(index + 1).padStart(2,"0") + '</span>') + '</span><span class="sidebar-copy"><span class="tag">' + e(categoryLabel(item.category)) + '</span><span class="sidebar-headline">' + e(item.title) + '</span>' + dateMarkup(item.publishedAt) + '</span></a></li>';
   }).join("");
   return '<section class="sidebar-section ' + variant + '" aria-labelledby="' + titleId + '"><div class="sidebar-header"><span class="sidebar-icon" aria-hidden="true">' + (isRelated ? '✦' : '≡') + '</span><div class="sidebar-header-copy"><span class="sidebar-kicker">' + (isRelated ? 'Topik serupa' : 'Kabar terkini') + '</span><h2 class="sidebar-title" id="' + titleId + '">' + e(title) + '</h2></div></div><ul class="sidebar-list">' + list + '</ul><div class="sidebar-footer"><a class="sidebar-more" href="' + e(href) + '"><span>' + e(linkText) + '</span><span aria-hidden="true">→</span></a></div></section>';
@@ -370,7 +389,7 @@ function detailBody(item,canonical,related,recent) {
   const dek = item.editorialExcerpt || item.excerpt;
   const trimmed = item.editorialExcerpt ? item.editorialExcerptTruncated : item.excerptTruncated;
   const lead = dek ? '<p class="article-dek">' + (item.editorialExcerpt ? '' : '<span class="dek-label">Cuplikan:</span> ') + e(dek) + (trimmed ? '…' : '') + '</p>' : '';
-  const image = '<img class="photo" src="' + e(item.imageUrl) + '" alt="' + e(item.alt) + '" width="900" height="506" fetchpriority="high">';
+  const image = '<img class="photo" ' + responsivePhoto(item.imageUrl,900,[480,640,900],PORTAL_LEAD_SIZES) + ' alt="' + e(item.alt) + '" width="900" height="506" fetchpriority="high">';
   const figure = '<figure>' + (item.imageUrl === FALLBACK_IMAGE ? image : '<a class="figure-link" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" href="' + e(safeImage(item.imageUrl,1600)) + '" aria-label="Perbesar gambar artikel"><span class="sr-only">Gambar artikel. </span>' + image + '<span class="figure-open" aria-hidden="true">Perbesar ↗</span></a>') +
     (item.caption ? '<figcaption>' + e(item.caption) + '</figcaption>' : '') + '</figure>';
   const recommendation = related.length ? '<section class="article-related" aria-label="Baca juga"><h2>Baca juga</h2><ul>' + related.slice(0,2).map(post=>'<li><a href="/news/' + encodeURIComponent(post.slug) + '">' + e(post.title) + '</a></li>').join("") + '</ul></section>' : '';

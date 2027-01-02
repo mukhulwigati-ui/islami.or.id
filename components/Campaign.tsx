@@ -3,6 +3,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import PublicImage from '@/components/PublicImage';
 
 interface CampaignItem {
   id: string;
@@ -51,7 +52,7 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
             return (
               <Link key={item.id} href={`/campaign/${item.slug}`} className="group flex gap-3.5 items-center bg-white p-3.5 border border-gray-200/90 shadow-sm hover:shadow-md transition block">
                 <div className="w-28 sm:w-32 aspect-[16/10] bg-gray-100 overflow-hidden shrink-0 shadow-inner">
-                  <img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                  <PublicImage src={item.image} variant="thumb" alt={item.title} width={480} height={300} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                 </div>
                 <div className="flex-1 space-y-1.5 py-0.5">
                   <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>
@@ -97,7 +98,7 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
               return (
                 <Link key={item.id} href={`/campaign/${item.slug}`} className="group border border-gray-200/90 overflow-hidden p-3 bg-gray-50/60 space-y-2.5 block hover:shadow-md transition">
                   <div className="aspect-[16/10] bg-gray-200 overflow-hidden relative">
-                    <img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <PublicImage src={item.image} variant="campaign" alt={item.title} width={480} height={300} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                     {item.daysLeft && (
                       <span className="absolute top-2 left-2 bg-[#0d5c91] text-white text-[10px] font-bold px-2 py-0.5 shadow">
                         {item.daysLeft} hari lagi
@@ -141,7 +142,7 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
               return (
                 <Link key={item.id} href={`/campaign/${item.slug}`} className="group border border-gray-200/90 overflow-hidden p-3 bg-gray-50/60 space-y-2.5 block hover:shadow-md transition">
                   <div className="aspect-[16/10] bg-gray-200 overflow-hidden">
-                    <img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <PublicImage src={item.image} variant="campaign" alt={item.title} width={480} height={300} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                   </div>
                   <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>
                   <div className="space-y-1">
@@ -178,7 +179,7 @@ export default function Campaign({ initialData = [], mendesak = [], unggulan = [
               return (
                 <Link key={item.id} href={`/campaign/${item.slug}`} className="group flex gap-3.5 items-center border-b border-gray-100 pb-3.5 last:border-none block hover:opacity-90 transition">
                   <div className="w-28 sm:w-32 aspect-[16/10] bg-gray-200 overflow-hidden shrink-0 shadow-inner">
-                    <img src={item.image} alt={item.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
+                    <PublicImage src={item.image} variant="thumb" alt={item.title} width={480} height={300} loading="lazy" decoding="async" className="w-full h-full object-cover group-hover:scale-105 transition duration-300" />
                   </div>
                   <div className="flex-1 space-y-1.5 py-0.5">
                     <h3 className="text-xs sm:text-sm font-bold text-slate-800 line-clamp-2 leading-snug group-hover:text-[#0d5c91] transition-colors">{item.title}</h3>

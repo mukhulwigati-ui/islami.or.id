@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import PublicImage from '@/components/PublicImage';
 import { X, UserPlus, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 
 export interface HeroBanner {
@@ -100,12 +101,15 @@ export default function Hero({ initialBanners = [] }: HeroProps) {
                 }`}
               >
                 <Link href={banner.linkUrl || '#'} className="block w-full h-full relative" tabIndex={isActive ? undefined : -1}>
-                  <Image
+                  <PublicImage
                     src={banner.imageUrl}
+                    variant="banner"
                     alt={banner.title || 'Hero Banner'}
-                    fill
-                    className="object-cover object-center"
-                    unoptimized
+                    width={900}
+                    height={506}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={index === 0 ? 'high' : 'low'}
+                    className="absolute inset-0 h-full w-full object-cover object-center"
                   />
                 </Link>
               </div>

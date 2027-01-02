@@ -4,7 +4,7 @@ const publicPages = new Set([
   "/", "/program", "/search", "/bantuan", "/faq", "/kalkulator",
   "/kebijakan-privasi", "/kontak", "/peta-situs", "/refund-policy",
   "/syarat-ketentuan", "/tentang-kami", "/news",
-  "/sitemap.xml", "/robots.txt", "/manifest.json", "/manifest.webmanifest", "/favicon.ico",
+  "/sitemap.xml", "/robots.txt", "/ads.txt", "/manifest.json", "/manifest.webmanifest", "/favicon.ico",
   "/opengraph-image.jpg", "/opengraph-image.png", "/og-image.jpg",
   "/google-icon.svg", "/window.svg", "/vercel.svg", "/file.svg", "/globe.svg", "/next.svg",
   "/googlef99977982c88963c.html", "/google1220f39210712cc8.html",

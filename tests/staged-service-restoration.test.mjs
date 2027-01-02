@@ -38,3 +38,16 @@ test("all request methods and route surfaces fail closed in both credential stat
   assert.match(middleware,/policy === "deny"[\s\S]*?status: 503/);
   assert.match(middleware,/matcher: \["\/:path\*"\]/);
 });
+
+// AdSense ownership proof is a static text file only; it does not grant
+// access to any private route or load advertising in fundraising pages.
+test("AdSense proof is public only by exact read-only path", () => {
+  assert.equal(src("public/ads.txt"), "google.com, pub-3697384512477626, DIRECT, f08c47fec0942fa0\n");
+  for (const method of ["GET", "HEAD"]) {
+    assert.equal(classifyRequest("/ads.txt", method), "public");
+    assert.equal(classifyRequest("/ads.txt/other", method), "not-found");
+    assert.equal(classifyRequest("/api/ads.txt", method), "deny");
+  }
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) assert.equal(classifyRequest("/ads.txt", method), "deny");
+  assert.doesNotMatch(src("app/layout.tsx"), /pagead2\.googlesyndication\.com|adsbygoogle/);
+});
